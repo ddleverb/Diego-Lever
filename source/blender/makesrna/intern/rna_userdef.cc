@@ -6983,11 +6983,21 @@ static void rna_def_userdef_input(BlenderRNA *brna)
   prop = RNA_def_property(srna, "work_with", PROP_ENUM, PROP_NONE);
   RNA_def_property_enum_sdna(prop, nullptr, "interface_style.work_with");
   RNA_def_property_enum_items(prop, work_with_items);
+  RNA_def_property_enum_default(prop, USER_WORK_WITH_PENCIL);
   RNA_def_property_ui_text(prop,
                            "Work with",
                            "What one finger does in the Touch interface: Fingers (Touch mode) "
                            "or Apple Pencil (Pencil mode); Apple Pencil works the same either "
                            "way");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+  prop = RNA_def_property(srna, "pencil_multi_select", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(
+      prop, nullptr, "interface_style.flag", USER_INTERFACE_STYLE_PENCIL_MULTI_SELECT);
+  RNA_def_property_ui_text(prop,
+                           "Pencil Multi-Select",
+                           "Toggle objects, mesh vertices, edges, faces and pose bones with "
+                           "each Pencil tap in the Touch interface");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
 
   prop = RNA_def_property(srna, "view_zoom_method", PROP_ENUM, PROP_NONE);

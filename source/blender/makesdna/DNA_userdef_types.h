@@ -822,8 +822,7 @@ enum eUserDef_InterfaceStyle : char {
 
 /** #UserDef_InterfaceStyle.flag (-=S=- editors, 12-06). */
 enum eUserDef_InterfaceStyle_Flag : char {
-  /** Touch: the puck (Shift, Alt, Ctrl and the Quick Menu, lower left) hidden by choice. Zero,
-   * the default, shows it. */
+  /** Touch: the puck (Shift, Alt, Ctrl and the Quick Menu, lower left) hidden by choice. Zero shows it. */
   USER_INTERFACE_STYLE_HIDE_PUCK = (1 << 0),
   /** -=S=- (12-08): Touch's Undo and Redo arrows (lower left) hidden by choice: the two- and
    * three-finger taps still undo and redo. Zero, the default, shows them. */
@@ -838,13 +837,15 @@ enum eUserDef_InterfaceStyle_Flag : char {
    * the puck shown once for preferences that took the hidden default above (by
    * `blo_do_versions_userdef`); this marks it done, so the person's own choice stays. */
   USER_INTERFACE_STYLE_PUCK_SHOWN_SET = (1 << 3),
+  /** Pencil taps toggle a mesh element, object or pose bone in the Touch interface. */
+  USER_INTERFACE_STYLE_PENCIL_MULTI_SELECT = (1 << 4),
 };
 
 /** #UserDef_InterfaceStyle.work_with (-=S=- editors, 12-09; decision 44, the two ways to work):
  * what one finger does on content: Touch mode or Pencil mode. The mode a person chose is kept with
  * the preferences (their auto-save). */
 enum eUserDef_WorkWith : char {
-  /** Touch mode, the default (the user, 12-09): one finger works, as Blender's left button (it
+  /** Touch mode: one finger works, as Blender's left button (it
    * strokes, selects and moves). Two fingers pan and zoom; the puck's stick turns the view.
    * 0, so preferences from before the setting (the byte was padding) start in it too. */
   USER_WORK_WITH_FINGERS = 0,
@@ -858,12 +859,11 @@ enum eUserDef_WorkWith : char {
 /** Which interface the app shows (iOS). */
 struct UserDef_InterfaceStyle {
   eUserDef_InterfaceStyle style = USER_INTERFACE_STYLE_CLASSIC;
-  /** #eUserDef_InterfaceStyle_Flag. -=S=- (12-09) The arrows hidden by default, the puck shown
-   * (decision 44). */
-  char flag = USER_INTERFACE_STYLE_HIDE_UNDO_REDO | USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET |
-              USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
+  /** #eUserDef_InterfaceStyle_Flag. The arrows and puck are hidden on a fresh install. */
+  char flag = USER_INTERFACE_STYLE_HIDE_PUCK | USER_INTERFACE_STYLE_HIDE_UNDO_REDO |
+              USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET | USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
   /** #eUserDef_WorkWith. */
-  char work_with = USER_WORK_WITH_FINGERS;
+  char work_with = USER_WORK_WITH_PENCIL;
   char _pad0[5] = {};
 };
 

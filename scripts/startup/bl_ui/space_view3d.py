@@ -903,6 +903,13 @@ class VIEW3D_HT_header(Header):
 
         layout.template_header_3D_mode()
 
+        # Touch: toggle individual items with the Pencil, without the modifier puck.
+        prefs = context.preferences
+        if (getattr(prefs.view, "interface_style", None) == 'TOUCH' and
+                getattr(prefs.inputs, "work_with", None) == 'PENCIL' and
+                mode_string in {'OBJECT', 'EDIT_MESH', 'POSE'}):
+            layout.prop(prefs.inputs, "pencil_multi_select", text="Multi-Select", toggle=True)
+
         # Contains buttons like Mode, Pivot, Layer, Mesh Select Mode...
         if obj:
             # Particle edit

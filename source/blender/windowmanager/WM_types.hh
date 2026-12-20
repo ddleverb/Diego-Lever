@@ -796,6 +796,8 @@ enum {
   WM_IOS_TOUCH_CONTACT = (1 << 4),
   /** A finger drag that started mostly up or down (else mostly sideways). */
   WM_IOS_TOUCH_VERTICAL = (1 << 5),
+  /** A discrete Apple Pencil tip tap (not a Pencil drag). */
+  WM_IOS_TOUCH_PENCIL_TAP = (1 << 6),
 };
 
 /**

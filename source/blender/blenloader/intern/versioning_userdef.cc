@@ -1845,10 +1845,8 @@ void blo_do_versions_userdef(UserDef *userdef)
                                      USER_INTERFACE_STYLE_HIDE_UNDO_REDO |
                                      USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET;
   }
-  /* -=S=- (interface, 12-09; decision 44) The puck shown by default, as its dot: preferences that
-   * took the hidden default above get it shown once, then keep the person's choice. */
+  /* Retire the old show-puck migration. Preserve previously saved visibility choices. */
   if ((userdef->interface_style.flag & USER_INTERFACE_STYLE_PUCK_SHOWN_SET) == 0) {
-    userdef->interface_style.flag &= ~USER_INTERFACE_STYLE_HIDE_PUCK;
     userdef->interface_style.flag |= USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
   }
 

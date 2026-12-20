@@ -1979,6 +1979,9 @@ class USERPREF_PT_input_touch(InputPanel, CenterAlignMixIn, Panel):
     def draw_centered(self, context, layout):
         inputs = context.preferences.inputs
         layout.row().prop(inputs, "work_with", text="Work With", expand=True)
+        row = layout.row()
+        row.active = inputs.work_with == 'PENCIL'
+        row.prop(inputs, "pencil_multi_select")
 
 
 class USERPREF_PT_input_keyboard(InputPanel, CenterAlignMixIn, Panel):

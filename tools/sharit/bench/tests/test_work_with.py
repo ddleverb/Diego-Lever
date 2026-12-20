@@ -308,12 +308,11 @@ def test_in_pencil_mode_a_held_finger_where_a_click_paints_is_a_resting_hand_fro
     assert not [k for k in kinds if k.startswith("LEFTMOUSE")], kinds
 
 
-def test_touch_mode_is_the_default_and_automatic_is_gone(b):
-    """The user, 12-09: the app starts in Touch mode. The setting offers Fingers and Apple Pencil,
-    and its default (a new install, preferences from before it) is Fingers."""
+def test_pencil_mode_is_the_default_and_automatic_is_gone(b):
+    """Fresh preferences default to Apple Pencil; saved preferences keep their choice."""
     prop = b.py("import bpy\n_p = bpy.types.PreferencesInput.bl_rna.properties['work_with']\n"
                 "result = [[i.identifier for i in _p.enum_items], _p.default]")
-    assert prop == [["FINGERS", "PENCIL"], "FINGERS"], prop
+    assert prop == [["FINGERS", "PENCIL"], "PENCIL"], prop
 
 
 def test_the_desktop_interface_keeps_its_rows_with_fingers_chosen(b):
@@ -336,3 +335,58 @@ def test_working_with_fingers_the_pencil_strokes_as_ever(b):
     presses = [e for e in events if e[0] == "LEFTMOUSE" and e[1] == "PRESS"]
     assert presses and all(e[4] for e in presses), table._kinds(events)
     assert "TRACKPADPAN" not in table._types(events), table._kinds(events)
+
+def test_pencil_multi_select_mesh_faces(b):
+    """The same Pencil toggles two independent faces, then restores ordinary selection."""
+    b.work_with("PENCIL")
+    b.py("""
+import bpy
+from mathutils import Quaternion
+bpy.ops.object.mode_set(mode='OBJECT') if bpy.context.object and bpy.context.object.mode != 'OBJECT' else None
+bpy.ops.object.select_all(action='DESELECT')
+mesh = bpy.data.meshes.new("Pencil selection test")
+mesh.from_pydata([(-2, -0.5, 0), (-1, -0.5, 0), (-1, 0.5, 0), (-2, 0.5, 0),
+                  (1, -0.5, 0), (2, -0.5, 0), (2, 0.5, 0), (1, 0.5, 0)], [],
+                 [(0, 1, 2, 3), (4, 5, 6, 7)])
+mesh.update()
+obj = bpy.data.objects.new("Pencil selection test", mesh)
+bpy.context.collection.objects.link(obj)
+obj.select_set(True)
+bpy.context.view_layer.objects.active = obj
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+bpy.ops.mesh.select_all(action='DESELECT')
+area = next(a for a in bpy.context.screen.areas if a.type == 'VIEW_3D')
+region = next(r for r in area.regions if r.type == 'WINDOW')
+with bpy.context.temp_override(area=area, region=region):
+    bpy.ops.wm.tool_set_by_id(name='builtin.select')
+    rv = area.spaces.active.region_3d
+    rv.view_rotation = Quaternion((1, 0, 0, 0))
+    rv.view_location = (0, 0, 0)
+    rv.view_distance = 7
+    rv.view_perspective = 'ORTHO'
+bpy.context.preferences.inputs.pencil_multi_select = True
+""")
+    try:
+        time.sleep(0.5)
+        b.views()
+        left = b.world_point((-1.5, 0, 0))
+        right = b.world_point((1.5, 0, 0))
+        selected = ("import bpy, bmesh\n"
+                    "bm = bmesh.from_edit_mesh(bpy.context.edit_object.data)\n"
+                    "result = sum(f.select for f in bm.faces)")
+        b.pencil_tap(left)
+        assert b.py(selected) == 1
+        b.pencil_tap(right)
+        assert b.py(selected) == 2
+        b.pencil_tap(left)
+        assert b.py(selected) == 1
+        b.py("bpy.context.preferences.inputs.pencil_multi_select = False")
+        b.pencil_tap(left)
+        assert b.py(selected) == 1
+        b.pencil_tap(table._free_point(b))
+        assert b.py(selected) == 0
+    finally:
+        b.py("bpy.context.preferences.inputs.pencil_multi_select = False\n"
+             "bpy.ops.object.mode_set(mode='OBJECT')\n"
+             "bpy.data.objects.remove(bpy.context.object, do_unlink=True)")

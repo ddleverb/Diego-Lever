@@ -2222,6 +2222,9 @@ static bool pencil_touch_is_contact(UITouch *touch)
         }
       }
       if (!second_tap && tap_action == GHOST_kIOSInputLeftClick) {
+        if (last_tap_with_pencil) {
+          event_info.touch_flags |= GHOST_kIOSTouchPencilTap;
+        }
         event_info.add_event(UserInputEvent::EventTypes::LEFT_BUTTON_DOWN);
         event_info.add_event(UserInputEvent::EventTypes::LEFT_BUTTON_UP);
       }

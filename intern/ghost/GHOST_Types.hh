@@ -245,6 +245,8 @@ enum GHOST_TIOSTouchFlags {
   GHOST_kIOSTouchContact = (1 << 4),
   /** A finger drag that started mostly up or down (else mostly sideways). */
   GHOST_kIOSTouchVertical = (1 << 5),
+  /** A discrete Apple Pencil tip tap, not the start of a Pencil stroke. */
+  GHOST_kIOSTouchPencilTap = (1 << 6),
 };
 
 static const GHOST_TabletData GHOST_TABLET_DATA_NONE = {

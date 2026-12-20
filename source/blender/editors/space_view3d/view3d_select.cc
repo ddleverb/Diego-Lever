@@ -20,6 +20,7 @@
 #include "DNA_pointcloud_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_tracking_types.h"
+#include "DNA_userdef_types.h"
 
 #include "MEM_guardedalloc.h"
 
@@ -3652,6 +3653,27 @@ static wmOperatorStatus view3d_select_exec(bContext *C, wmOperator *op)
 static wmOperatorStatus view3d_select_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   RNA_int_set_array(op->ptr, "location", event->mval);
+
+  /* A discrete Pencil tap can toggle selection without synthesizing a held modifier. Do not
+   * change mouse, keyboard, Pencil drag, paint, or explicitly modified selection behavior. */
+  const bool pencil_multi_select =
+      U.interface_style.style == USER_INTERFACE_STYLE_TOUCH &&
+      U.interface_style.work_with == USER_WORK_WITH_PENCIL &&
+      (U.interface_style.flag & USER_INTERFACE_STYLE_PENCIL_MULTI_SELECT) &&
+      (event->tablet.ios_touch & WM_IOS_TOUCH_PENCIL_TAP) && event->modifier == 0 &&
+      ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH, CTX_MODE_POSE) &&
+      !RNA_boolean_get(op->ptr, "extend") && !RNA_boolean_get(op->ptr, "deselect") &&
+      !RNA_boolean_get(op->ptr, "toggle") && !RNA_boolean_get(op->ptr, "center") &&
+      !RNA_boolean_get(op->ptr, "enumerate") && !RNA_boolean_get(op->ptr, "object");
+  if (pencil_multi_select) {
+    RNA_boolean_set(op->ptr, "toggle", true);
+    RNA_boolean_set(op->ptr, "deselect_all", false);
+    RNA_boolean_set(op->ptr, "select_passthrough", false);
+    /* The recognizer already established that this is a tap. Consume a successful press to
+     * prevent the same selection from toggling again in a fallback CLICK keymap. */
+    const wmOperatorStatus retval = view3d_select_exec(C, op);
+    return (retval & OPERATOR_FINISHED) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+  }
 
   const wmOperatorStatus retval = view3d_select_exec(C, op);
 
