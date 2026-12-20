@@ -96,6 +96,7 @@ enum eWM_IOSRunning {
  * force as `wm_window.cc` works it out, fixed when the gesture begins); false: Apple Pencil's
  * way, today's rows. Read by a finger's rows only; the Pencil's never depend on it.
  * \a r_fingers_row: set to whether the answer came from a row for working with fingers.
+ * \a pencil_navigation: Pencil-first viewport navigation in the Touch interface only.
  */
 int WM_ios_input_action(int pointer,
                         int gesture,
@@ -107,7 +108,8 @@ int WM_ios_input_action(int pointer,
                         int running = WM_IOS_RUNNING_NONE,
                         bool pencil_seen = false,
                         bool fingers = false,
-                        bool *r_fingers_row = nullptr);
+                        bool *r_fingers_row = nullptr,
+                        bool pencil_navigation = false);
 
 /** -=S=- (editors, 12-09; decision 44) One finger works (Preferences > Input > Work with, the way
  * in force in the Touch interface). */

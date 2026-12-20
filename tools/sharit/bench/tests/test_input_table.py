@@ -191,6 +191,7 @@ def test_row_finger_down(b):
 def test_row_finger_tap(b):
     """A finger tap is a left click where it lands: in the 3D view (Object Mode) and in a
     Blender-drawn editor (Scripting's Text editor), where a second tap is a second click."""
+    b.work_with("FINGERS")
     _record(b)
     p = _free_point(b)
     b.tap(p)
@@ -207,6 +208,22 @@ def test_row_finger_tap(b):
     assert "TOUCH_DOUBLE_TAP" not in _types(events), _kinds(events)
     # (Blender hands a double click nothing took on again as a press, so releases are counted.)
     assert len([e for e in events if e[0] == "LEFTMOUSE" and e[1] == "RELEASE"]) == 2, _kinds(events)
+
+
+def _finger_tap_pencil_navigation(b):
+    b.work_with("PENCIL")
+    _record(b)
+    b.tap(_free_point(b))
+    assert _types(_events(b)) == {"MOUSEMOVE"}
+
+
+def test_row_finger_tap_view3d_object_pencil_nav(b):
+    _finger_tap_pencil_navigation(b)
+
+
+def test_row_finger_tap_view3d_select_pencil_nav(b):
+    _particle_edit(b)
+    _finger_tap_pencil_navigation(b)
 
 
 def test_row_finger_tap_view3d_paint(b):
@@ -321,6 +338,27 @@ def test_row_finger_hold(b):
     order = [k for k in kinds if k in ("LEFTMOUSE/PRESS", "LEFTMOUSE/RELEASE", "RIGHTMOUSE/PRESS")]
     assert order == ["LEFTMOUSE/PRESS", "LEFTMOUSE/RELEASE", "RIGHTMOUSE/PRESS"], kinds
     assert [v for v in b.views() if v.cls in b.POPUP_CLASSES], "no context menu opened"
+
+
+test_row_finger_hold.style = "CLASSIC"
+
+
+def _finger_hold_pencil_navigation(b):
+    b.work_with("PENCIL")
+    _record(b)
+    b.long_press(_free_point(b), ms=900)
+    kinds = _kinds(_events(b, settle=0.8))
+    assert "RIGHTMOUSE/PRESS" in kinds, kinds
+    assert not [k for k in kinds if k.startswith("LEFTMOUSE")], kinds
+
+
+def test_row_finger_hold_view3d_object_pencil_nav(b):
+    _finger_hold_pencil_navigation(b)
+
+
+def test_row_finger_hold_view3d_select_pencil_nav(b):
+    _particle_edit(b)
+    _finger_hold_pencil_navigation(b)
 
 
 def test_row_finger_hold_view3d_paint_pencil(b):

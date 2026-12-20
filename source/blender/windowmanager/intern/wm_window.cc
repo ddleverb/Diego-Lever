@@ -2703,6 +2703,8 @@ static int wm_ghost_ios_input_action(GHOST_IWindow *ghost_window,
   const bool pencil_seen = gesture == GHOST_kIOSGestureHold && pencil_mode;
   /* How one finger works (read by a finger's rows only). */
   const bool fingers = pointer == GHOST_kIOSPointerFinger && wm_ios_fingers_work();
+  const bool pencil_navigation = pencil_mode &&
+                                 U.interface_style.style == USER_INTERFACE_STYLE_TOUCH;
   bool fingers_row = false;
   const int action = WM_ios_input_action(pointer,
                                          gesture,
@@ -2714,7 +2716,8 @@ static int wm_ghost_ios_input_action(GHOST_IWindow *ghost_window,
                                          running,
                                          pencil_seen,
                                          fingers,
-                                         &fingers_row);
+                                         &fingers_row,
+                                         pencil_navigation);
   if (pointer == GHOST_kIOSPointerFinger) {
     /* Only an answer from a row for working with fingers (a stroke, a box, a handle's drag): a
      * slider's or a node's left drag is the same in both modes. */

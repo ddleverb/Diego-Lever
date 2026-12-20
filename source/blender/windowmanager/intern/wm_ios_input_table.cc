@@ -76,6 +76,8 @@ struct Row {
   /** A finger's rows only (-=S=- decision 44): the way to work in force is Fingers (#FINGERS),
    * where one finger is Blender's left button on content; -1: the row holds either way. */
   int fingers = -1;
+  /** Pencil-first navigation in the Touch interface only; -1: either way. */
+  int pencil_navigation = -1;
 };
 
 const int PIE_ANY = -1;
@@ -83,6 +85,7 @@ const int PIE_ON = 1;
 const int SETTING_IGNORE = 1;
 const int PENCIL_SEEN = 1;
 const int FINGERS = 1;
+const int PENCIL_NAVIGATION = 1;
 
 const eWM_IOSRegionKind K_ANY = WM_IOS_REGION_ANY;
 const eWM_IOSInputState S_ANY = WM_IOS_INPUT_STATE_ANY;
@@ -156,6 +159,10 @@ const Row table[] = {
     {"finger_down_sharit", GHOST_kIOSPointerFinger, GHOST_kIOSGestureTouchDown, K_ANY, S_ANY, STYLE_SHARIT, GHOST_kIOSInputNone},
 
     /* ---- A finger tap. ---- */
+    /* In Touch's Pencil mode, a finger can navigate or frame the viewport, but selection
+     * belongs to the Pencil. CursorMove (rather than None) retains double-tap framing. */
+    {"finger_tap_view3d_object_pencil_nav", GHOST_kIOSPointerFinger, GHOST_kIOSGestureTap, WM_IOS_REGION_VIEW3D_OBJECT, WM_IOS_INPUT_IDLE, STYLE_BLENDER, GHOST_kIOSInputCursorMove, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"finger_tap_view3d_select_pencil_nav", GHOST_kIOSPointerFinger, GHOST_kIOSGestureTap, WM_IOS_REGION_VIEW3D_SELECT, WM_IOS_INPUT_IDLE, STYLE_BLENDER, GHOST_kIOSInputCursorMove, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
     /* -=S=- (12-09, decision 44) Working with fingers, where a click paints or sculpts: the tap
      * is Blender's click there, a dab (`sculpt.brush_stroke`, `paint.image_paint`,
      * `paint.vertex_paint`, `paint.weight_paint`, `grease_pencil.brush_stroke` on LEFTMOUSE
@@ -197,6 +204,10 @@ const Row table[] = {
     {"canvas_double_tap_list", ANY_POINTER, GHOST_kIOSGestureDoubleTap, WM_IOS_REGION_CANVAS_LIST, S_ANY, STYLE_ANY, GHOST_kIOSInputLeftClick},
 
     /* ---- A finger held still. ---- */
+    /* Keep the context menu available until a Pencil-tip hold is supported, but do not
+     * send a left press that would select or move content before opening it. */
+    {"finger_hold_view3d_object_pencil_nav", GHOST_kIOSPointerFinger, GHOST_kIOSGestureHold, WM_IOS_REGION_VIEW3D_OBJECT, WM_IOS_INPUT_IDLE, STYLE_BLENDER, GHOST_kIOSInputRightClick, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"finger_hold_view3d_select_pencil_nav", GHOST_kIOSPointerFinger, GHOST_kIOSGestureHold, WM_IOS_REGION_VIEW3D_SELECT, WM_IOS_INPUT_IDLE, STYLE_BLENDER, GHOST_kIOSInputRightClick, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
     /* LEFTMOUSE press at once, its release on lift, then (never moved) a RIGHTMOUSE click:
      * the context menu (`screen.region_context_menu`, the editor's own). */
     /* -=S=- (12-08): where a click paints or sculpts, in Pencil mode (12-09, decision 44: the
@@ -302,7 +313,8 @@ int WM_ios_input_action(const int pointer,
                         const int running,
                         const bool pencil_seen,
                         const bool fingers,
-                        bool *r_fingers_row)
+                        bool *r_fingers_row,
+                        const bool pencil_navigation)
 {
   if (r_fingers_row) {
     *r_fingers_row = false;
@@ -337,6 +349,11 @@ int WM_ios_input_action(const int pointer,
       continue;
     }
     if (row.fingers != -1 && (row.fingers == FINGERS) != fingers) {
+      continue;
+    }
+    if (row.pencil_navigation != -1 &&
+        (row.pencil_navigation == PENCIL_NAVIGATION) != pencil_navigation)
+    {
       continue;
     }
     if (r_fingers_row) {
