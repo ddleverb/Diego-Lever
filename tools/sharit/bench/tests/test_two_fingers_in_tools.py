@@ -148,6 +148,7 @@ def test_with_transform_navigation_without_alt_two_fingers_still_navigate(b):
 def test_one_finger_during_a_transform_drives_the_tool_not_the_view(b):
     """During Move from the menu, one finger's drag in the view moves the selection (the mesh's
     centre moves) and the view stays: one finger is not navigation in a tool."""
+    b.work_with("FINGERS")
     _transform(b, "Move", "TRANSFORM_OT_translate")
     centre_before, view = b.py(CENTRE), b.py(VIEW)
     centre = b.view3d_point(0.5, 0.5)

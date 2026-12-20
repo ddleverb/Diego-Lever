@@ -238,6 +238,7 @@ def test_loop_cut_from_the_menu_by_touch(b):
     """Loop Cut asks where the pointer is: a tap on the cube chooses the ring; the stepper sets
     the number of cuts; Confirm cuts and the slide runs; Confirm again ends it. Two cuts round
     a cube are eight vertices more."""
+    b.work_with("FINGERS")
     loop_cut(b)
     side = b.world_point((1.0, 0.0, 0.3))
     b.tap(side)
@@ -254,6 +255,7 @@ def test_loop_cut_from_the_menu_by_touch(b):
 
 
 def test_a_two_finger_tap_cancels_the_running_tool(b):
+    b.work_with("FINGERS")
     inset(b)
     assert b.py(COUNTS) == [12, 10]
     centre = b.view3d_point(0.5, 0.5)
@@ -325,6 +327,7 @@ def test_scale_from_the_menu_has_the_bar_with_its_keys(b):
 
 
 def test_scale_from_the_menu_a_drag_scales_and_confirm_keeps_it(b):
+    b.work_with("FINGERS")
     scale(b)
     _a_drag_right(b)
     low, high = _grown(b)
@@ -341,6 +344,7 @@ def test_scale_from_the_menu_a_drag_scales_and_confirm_keeps_it(b):
 
 
 def test_scale_from_the_menu_x_axis_scales_along_x_only(b):
+    b.work_with("FINGERS")
     scale(b)
     b.tap(key(b, "X Axis"))
     time.sleep(0.3)
@@ -356,6 +360,7 @@ def test_scale_from_the_menu_x_axis_scales_along_x_only(b):
 
 
 def test_inset_from_the_menu_a_finger_drag_sets_the_thickness(b):
+    b.work_with("FINGERS")
     _a_drag_sets_a_thickness_of_its_own_length(b, lambda p0, p1: b.drag(p0, p1))
 
 

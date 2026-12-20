@@ -97,7 +97,20 @@ const Row table[] = {
      * thickness: MOUSEMOVE in `editmesh_bevel.cc`, `editmesh_inset.cc`), confirm on a left
      * press and cancel on Esc (`km_bevel_modal_map`, blender_default.py 6562). By touch: a drag
      * moves the value and never confirms; a tap does nothing; Confirm and Cancel are the bar's;
-     * a two-finger tap cancels. These rows stand first: they hold for finger and Pencil alike. */
+     * a two-finger tap cancels in the legacy Fingers/Classic controls.
+     * Pencil-first: keep the tool's value under the Pencil, reserve Undo/Redo for completed
+     * operations, and cancel with three fingers swiping down or the visible Cancel button.
+     * The two-finger navigation rows below are unchanged. */
+    {"pencil_nav_value_undo", GHOST_kIOSPointerFinger, GHOST_kIOSGestureTwoFingerTap, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"pencil_nav_value_redo", GHOST_kIOSPointerFinger, GHOST_kIOSGestureThreeFingerTap, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"pencil_nav_value_escape", GHOST_kIOSPointerFinger, GHOST_kIOSGestureThreeFingerSwipeDown, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputCancelKey, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"pencil_nav_value_finger_drag", GHOST_kIOSPointerFinger, GHOST_kIOSGestureDrag, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"pencil_nav_point_undo", GHOST_kIOSPointerFinger, GHOST_kIOSGestureTwoFingerTap, K_ANY, WM_IOS_INPUT_TOOL_POINT, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"pencil_nav_point_redo", GHOST_kIOSPointerFinger, GHOST_kIOSGestureThreeFingerTap, K_ANY, WM_IOS_INPUT_TOOL_POINT, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"pencil_nav_point_escape", GHOST_kIOSPointerFinger, GHOST_kIOSGestureThreeFingerSwipeDown, K_ANY, WM_IOS_INPUT_TOOL_POINT, STYLE_BLENDER, GHOST_kIOSInputCancelKey, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"pencil_nav_point_finger_drag", GHOST_kIOSPointerFinger, GHOST_kIOSGestureDrag, K_ANY, WM_IOS_INPUT_TOOL_POINT, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"pencil_nav_point_finger_tap", GHOST_kIOSPointerFinger, GHOST_kIOSGestureTap, K_ANY, WM_IOS_INPUT_TOOL_POINT, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"pencil_nav_point_finger_down", GHOST_kIOSPointerFinger, GHOST_kIOSGestureTouchDown, K_ANY, WM_IOS_INPUT_TOOL_POINT, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
     {"tool_drag", ANY_POINTER, GHOST_kIOSGestureDrag, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputRelativeMove},
     {"tool_tap", ANY_POINTER, GHOST_kIOSGestureTap, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputNone},
     {"tool_hover", ANY_POINTER, GHOST_kIOSGestureHover, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputNone},
@@ -119,6 +132,9 @@ const Row table[] = {
     {"tool_point_two_finger_tap", ANY_POINTER, GHOST_kIOSGestureTwoFingerTap, K_ANY, WM_IOS_INPUT_TOOL_POINT, STYLE_BLENDER, GHOST_kIOSInputCancelKey},
 
     /* ---- The Apple Pencil: the mouse everywhere (it sculpts, paints, selects and moves). ---- */
+    /* A stationary Pencil tip opens a context menu only in selection content. Never intercept
+     * a sculpt/paint hold, a popup, a gizmo, or an already running tool. */
+    {"pencil_hold_view3d_object", GHOST_kIOSPointerPencil, GHOST_kIOSGestureHold, WM_IOS_REGION_VIEW3D_OBJECT, WM_IOS_INPUT_IDLE, STYLE_BLENDER, GHOST_kIOSInputRightClick, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
     /* LEFTMOUSE click: the active tool's keymap, else `view3d.select` and the like. */
     {"pencil_tap", GHOST_kIOSPointerPencil, GHOST_kIOSGestureTap, K_ANY, S_ANY, STYLE_ANY, GHOST_kIOSInputLeftClick},
     /* LEFTMOUSE drag with pressure and tilt: the active tool (tweak, box select, a stroke). */
@@ -204,10 +220,9 @@ const Row table[] = {
     {"canvas_double_tap_list", ANY_POINTER, GHOST_kIOSGestureDoubleTap, WM_IOS_REGION_CANVAS_LIST, S_ANY, STYLE_ANY, GHOST_kIOSInputLeftClick},
 
     /* ---- A finger held still. ---- */
-    /* Keep the context menu available until a Pencil-tip hold is supported, but do not
-     * send a left press that would select or move content before opening it. */
-    {"finger_hold_view3d_object_pencil_nav", GHOST_kIOSPointerFinger, GHOST_kIOSGestureHold, WM_IOS_REGION_VIEW3D_OBJECT, WM_IOS_INPUT_IDLE, STYLE_BLENDER, GHOST_kIOSInputRightClick, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
-    {"finger_hold_view3d_select_pencil_nav", GHOST_kIOSPointerFinger, GHOST_kIOSGestureHold, WM_IOS_REGION_VIEW3D_SELECT, WM_IOS_INPUT_IDLE, STYLE_BLENDER, GHOST_kIOSInputRightClick, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    /* The Pencil now owns selection context menus; a resting finger never opens one here. */
+    {"finger_hold_view3d_object_pencil_nav", GHOST_kIOSPointerFinger, GHOST_kIOSGestureHold, WM_IOS_REGION_VIEW3D_OBJECT, WM_IOS_INPUT_IDLE, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    {"finger_hold_view3d_select_pencil_nav", GHOST_kIOSPointerFinger, GHOST_kIOSGestureHold, WM_IOS_REGION_VIEW3D_SELECT, WM_IOS_INPUT_IDLE, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
     /* LEFTMOUSE press at once, its release on lift, then (never moved) a RIGHTMOUSE click:
      * the context menu (`screen.region_context_menu`, the editor's own). */
     /* -=S=- (12-08): where a click paints or sculpts, in Pencil mode (12-09, decision 44: the

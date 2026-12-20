@@ -791,6 +791,8 @@ enum GHOST_TIOSGesture {
   GHOST_kIOSGestureBarrelDoubleTap,
   /** The Apple Pencil squeezed (Apple Pencil Pro). */
   GHOST_kIOSGestureBarrelSqueeze,
+  /** Three direct fingers swiping down: Escape in Pencil-first modal tools only. */
+  GHOST_kIOSGestureThreeFingerSwipeDown,
 };
 
 /** What a gesture becomes: the events the window sends. Keep the order (as above). */

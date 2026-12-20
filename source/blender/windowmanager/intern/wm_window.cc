@@ -2681,8 +2681,11 @@ static int wm_ghost_ios_input_action(GHOST_IWindow *ghost_window,
             (tool == 2)                   ? WM_IOS_INPUT_TOOL_POINT :
                                             WM_IOS_INPUT_TOOL_VALUE;
   }
-  /* The Apple Pencil is never asked where it is: it is the mouse everywhere. */
-  if (state == WM_IOS_INPUT_IDLE && pointer == GHOST_kIOSPointerFinger &&
+  /* The Pencil is a mouse except for a stationary tip hold, which must distinguish selection
+   * content from paint, gizmos, popups and other editors. */
+  if (state == WM_IOS_INPUT_IDLE &&
+      (pointer == GHOST_kIOSPointerFinger ||
+       (pointer == GHOST_kIOSPointerPencil && gesture == GHOST_kIOSGestureHold)) &&
       WM_ios_input_gesture_asks_region(gesture))
   {
     kind = wm_ios_touch_region_kind(ghost_window, x, y, &state);

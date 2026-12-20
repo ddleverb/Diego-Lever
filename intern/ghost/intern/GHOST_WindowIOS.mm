@@ -792,6 +792,8 @@ extern "C" bool GHOST_iosKeysReachBlender(void)
    * tap nor draw until the hand lifted. */
   GHOSTUITapGestureRecognizer *pencil_tap_gesture_recognizer;
   GHOSTUIPanGestureRecognizer *pencil_pan_gesture_recognizer;
+  UILongPressGestureRecognizer *pencil_hold_gesture_recognizer;
+  UISwipeGestureRecognizer *escape_swipe_gesture_recognizer;
   /** The fingers' drag is live (its end is still to be handled) / is to be ignored until it
    * ends (it began while the Pencil was down, or the Pencil came down during it). */
   bool finger_pan_live;
@@ -1309,6 +1311,8 @@ extern "C" bool GHOST_iosPencilBarrelSqueeze(CGPoint point, bool has_point, int 
   for (UIGestureRecognizer **recognizer : {(UIGestureRecognizer **)&tap_gesture_recognizer,
                                            (UIGestureRecognizer **)&pencil_tap_gesture_recognizer,
                                            (UIGestureRecognizer **)&pencil_pan_gesture_recognizer,
+                                           (UIGestureRecognizer **)&pencil_hold_gesture_recognizer,
+                                           (UIGestureRecognizer **)&escape_swipe_gesture_recognizer,
                                            (UIGestureRecognizer **)&tap2f_gesture_recognizer,
                                            (UIGestureRecognizer **)&tap3f_gesture_recognizer,
                                            (UIGestureRecognizer **)&tap4f_gesture_recognizer,
@@ -1442,6 +1446,26 @@ extern "C" bool GHOST_iosPencilBarrelSqueeze(CGPoint point, bool has_point, int 
   pencil_pan_gesture_recognizer.maximumNumberOfTouches = 1;
   pencil_pan_gesture_recognizer.allowedTouchTypes = @[ @(UITouchTypePencil) ];
   [window->getView() addGestureRecognizer:pencil_pan_gesture_recognizer];
+
+  /* A stationary Pencil tip may open a menu in selection content without affecting strokes. */
+  pencil_hold_gesture_recognizer = [[UILongPressGestureRecognizer alloc]
+      initWithTarget:self action:@selector(handlePencilHold:)];
+  pencil_hold_gesture_recognizer.delegate = self;
+  pencil_hold_gesture_recognizer.cancelsTouchesInView = false;
+  pencil_hold_gesture_recognizer.minimumPressDuration = 0.55;
+  pencil_hold_gesture_recognizer.allowableMovement = 6.0;
+  pencil_hold_gesture_recognizer.allowedTouchTypes = @[ @(UITouchTypePencil) ];
+  [window->getView() addGestureRecognizer:pencil_hold_gesture_recognizer];
+
+  /* Escape is deliberately distinct from a three-finger tap (Redo). */
+  escape_swipe_gesture_recognizer = [[UISwipeGestureRecognizer alloc]
+      initWithTarget:self action:@selector(handleEscapeSwipe:)];
+  escape_swipe_gesture_recognizer.delegate = self;
+  escape_swipe_gesture_recognizer.cancelsTouchesInView = false;
+  escape_swipe_gesture_recognizer.direction = UISwipeGestureRecognizerDirectionDown;
+  escape_swipe_gesture_recognizer.numberOfTouchesRequired = 3;
+  escape_swipe_gesture_recognizer.allowedTouchTypes = @[ @(UITouchTypeDirect) ];
+  [window->getView() addGestureRecognizer:escape_swipe_gesture_recognizer];
 
   /* Pan gesture recognizer - two fingers 3D UI. */
   pan2f_gesture_recognizer = [[GHOSTUIPanGestureRecognizer alloc]
@@ -1675,6 +1699,23 @@ extern "C" bool GHOST_iosPencilBarrelSqueeze(CGPoint point, bool has_point, int 
  * stays a plain touch. */
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer
 {
+  if (window == nullptr) {
+    return NO;
+  }
+  if (gestureRecognizer == pencil_hold_gesture_recognizer ||
+      gestureRecognizer == escape_swipe_gesture_recognizer)
+  {
+    const CGPoint point = window->scalePointToWindow(
+        [gestureRecognizer locationInView:window->getView()]);
+    if (gestureRecognizer == pencil_hold_gesture_recognizer) {
+      return [self inputAction:GHOST_kIOSGestureHold pointer:GHOST_kIOSPointerPencil at:point] ==
+             GHOST_kIOSInputRightClick;
+    }
+    return ![self pencilIsDown] &&
+           [self inputAction:GHOST_kIOSGestureThreeFingerSwipeDown
+                     pointer:GHOST_kIOSPointerFinger
+                          at:point] == GHOST_kIOSInputCancelKey;
+  }
   if (gestureRecognizer == long_press_gesture_recognizer) {
     CGPoint point = [gestureRecognizer locationInView:window->getView()];
     point = window->scalePointToWindow(point);
@@ -1697,16 +1738,26 @@ extern "C" bool GHOST_iosPencilBarrelSqueeze(CGPoint point, bool has_point, int 
    * may do meanwhile is each handler's to say. */
   for (UIGestureRecognizer *pencils :
        {(UIGestureRecognizer *)pencil_pan_gesture_recognizer,
-        (UIGestureRecognizer *)pencil_tap_gesture_recognizer})
+        (UIGestureRecognizer *)pencil_tap_gesture_recognizer,
+        (UIGestureRecognizer *)pencil_hold_gesture_recognizer})
   {
     if (gestureRecognizer == pencils || otherGestureRecognizer == pencils) {
       const UIGestureRecognizer *other = gestureRecognizer == pencils ? otherGestureRecognizer :
                                                                         gestureRecognizer;
-      /* (The Pencil's own two, and its hover, keep UIKit's rules.) */
-      return (other != pencil_pan_gesture_recognizer && other != pencil_tap_gesture_recognizer) ?
+      /* The Pencil's own tap, drag and hold are mutually exclusive. */
+      return (other != pencil_pan_gesture_recognizer && other != pencil_tap_gesture_recognizer &&
+              other != pencil_hold_gesture_recognizer) ?
                  YES :
                  NO;
     }
+  }
+  if (gestureRecognizer == escape_swipe_gesture_recognizer ||
+      otherGestureRecognizer == escape_swipe_gesture_recognizer)
+  {
+    UIGestureRecognizer *other = gestureRecognizer == escape_swipe_gesture_recognizer ?
+                                     otherGestureRecognizer : gestureRecognizer;
+    return other == pan2f_gesture_recognizer || other == zoom_gesture_recognizer ||
+           other == pan_gesture_recognizer;
   }
   if (gestureRecognizer == pan2f_gesture_recognizer &&
       otherGestureRecognizer == zoom_gesture_recognizer)
@@ -1963,6 +2014,25 @@ static bool pencil_touch_is_contact(UITouch *touch)
       [self generateUserInputEvents:event_info];
     }
   }
+  /* Decline these special recognizers before they can compete with normal Pencil drawing or
+   * normal finger navigation; re-check in gestureRecognizerShouldBegin on recognition. */
+  if (gestureRecognizer == pencil_hold_gesture_recognizer ||
+      gestureRecognizer == escape_swipe_gesture_recognizer)
+  {
+    if (window == nullptr || touch.view == nil) {
+      return NO;
+    }
+    const CGPoint point = window->scalePointToWindow(
+        [touch locationInView:window->getView()]);
+    if (gestureRecognizer == pencil_hold_gesture_recognizer) {
+      return [self inputAction:GHOST_kIOSGestureHold pointer:GHOST_kIOSPointerPencil at:point] ==
+             GHOST_kIOSInputRightClick;
+    }
+    return ![self pencilIsDown] &&
+           [self inputAction:GHOST_kIOSGestureThreeFingerSwipeDown
+                     pointer:GHOST_kIOSPointerFinger
+                          at:point] == GHOST_kIOSInputCancelKey;
+  }
   return YES;
 }
 
@@ -2159,6 +2229,49 @@ static bool pencil_touch_is_contact(UITouch *touch)
   }
 
   [self generateUserInputEvents:event_info];
+}
+
+/* The Pencil hold is an exclusive right click, never a preceding selection. */
+- (void)handlePencilHold:(UILongPressGestureRecognizer *)sender
+{
+  if (window == nullptr || sender.state != UIGestureRecognizerStateBegan) {
+    return;
+  }
+  CGPoint point = window->scalePointToWindow([sender locationInView:window->getView()]);
+  if ([self inputAction:GHOST_kIOSGestureHold pointer:GHOST_kIOSPointerPencil at:point] !=
+      GHOST_kIOSInputRightClick)
+  {
+    return;
+  }
+  [self updateTabletDataFromPencil];
+  UserInputEvent event_info(&point, nullptr, nullptr, true);
+  event_info.add_event(UserInputEvent::EventTypes::CURSOR_MOVE);
+  event_info.add_event(UserInputEvent::EventTypes::RIGHT_BUTTON_DOWN);
+  event_info.add_event(UserInputEvent::EventTypes::RIGHT_BUTTON_UP);
+  GHOST_iosHaptic(2);
+  [self generateUserInputEvents:event_info];
+}
+
+/* Re-check the modal state when the discrete swipe is recognized. */
+- (void)handleEscapeSwipe:(UISwipeGestureRecognizer *)sender
+{
+  if (window == nullptr || sender.state != UIGestureRecognizerStateRecognized ||
+      [self pencilIsDown])
+  {
+    return;
+  }
+  const CGPoint point = window->scalePointToWindow([sender locationInView:window->getView()]);
+  if ([self inputAction:GHOST_kIOSGestureThreeFingerSwipeDown
+                pointer:GHOST_kIOSPointerFinger
+                     at:point] != GHOST_kIOSInputCancelKey)
+  {
+    return;
+  }
+  system->pushEvent(std::make_unique<GHOST_EventKey>(
+      system->getMilliSeconds(), GHOST_kEventKeyDown, window, GHOST_kKeyEsc, false, nullptr));
+  system->pushEvent(std::make_unique<GHOST_EventKey>(
+      system->getMilliSeconds(), GHOST_kEventKeyUp, window, GHOST_kKeyEsc, false, nullptr));
+  GHOST_iosHaptic(2);
 }
 
 /* Touch navigation: a finger held still opens the context menu where it is (a right click). */
@@ -2469,6 +2582,17 @@ static bool pencil_touch_is_contact(UITouch *touch)
     [self updateTabletDataFromPencil];
   }
 
+  /* None must not fall through to a left-button drag (which could confirm a modal tool). */
+  if (pan_action == GHOST_kIOSInputNone) {
+    [sender setCachedTranslation:translation];
+    if (sender_ending) {
+      pan_with_pencil = false;
+      pan_region_flags = 0;
+      pan_last_known = false;
+    }
+    return;
+  }
+
   /* A tool runs: the drag moves the cursor and presses nothing. By its own travel from where
    * the cursor is (the tool's value follows the drag wherever it starts), or to the touch (a
    * tool that asks where the pointer is). Sent as a mouse's moves, without the Pencil's data. */
@@ -2737,6 +2861,11 @@ static bool pencil_touch_is_contact(UITouch *touch)
     /* Cache new translation. */
     [sender setCachedTranslation:translation];
 
+    /* A third finger is for tap/escape, not viewport motion. */
+    if (g_pencil_mode && active_fingers.count >= 3) {
+      pan2_remainder = CGPointZero;
+      return;
+    }
     /* Generate pan event if translation is non zero. */
     /* (A running transform's navigation: the same pan, read with Alt held.) */
     const int pan_action = CGPointEqualToPoint(relative_translation, CGPointMake(0.0f, 0.0f)) ?
@@ -2877,6 +3006,15 @@ static bool pencil_touch_is_contact(UITouch *touch)
     GHOST_iosTouchLog([NSString stringWithFormat:@"pinch state %d, own fingers %d",
                                                  int(sender.state), int(active_fingers.count)]
                           .UTF8String);
+  }
+  /* Do not zoom during a three-finger gesture; keep the baseline current. */
+  if (g_pencil_mode && ([sender numberOfTouches] > 2 || active_fingers.count >= 3)) {
+    if ([sender numberOfTouches] >= 2) {
+      [sender setCachedDistance:[sender getScaledDistance:window]];
+    }
+    pinch_catch_up = false;
+    pinch_remainder = 0.0;
+    return;
   }
   /* Ignore any calls where don't have two touches to work with. */
   if ([sender numberOfTouches] < 2) {

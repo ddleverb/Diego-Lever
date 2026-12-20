@@ -295,6 +295,7 @@ def test_a_double_tap_is_one_though_blender_is_held_between_its_taps(b):
     """Two taps 180 ms apart are a double tap by when the finger lifted (`UITouch.timestamp`),
     not by when each tap got handled: Blender held for 0.4 s by the first tap must not turn
     them into two single taps (TOUCH_DOUBLE_TAP: `view3d.touch_frame`)."""
+    b.work_with("FINGERS")
     p = _free_point(b)
     _record(b)
     b.py(STALL % 0.4)
@@ -348,8 +349,7 @@ def _finger_hold_pencil_navigation(b):
     _record(b)
     b.long_press(_free_point(b), ms=900)
     kinds = _kinds(_events(b, settle=0.8))
-    assert "RIGHTMOUSE/PRESS" in kinds, kinds
-    assert not [k for k in kinds if k.startswith("LEFTMOUSE")], kinds
+    assert not [k for k in kinds if k.startswith(("LEFTMOUSE", "RIGHTMOUSE"))], kinds
 
 
 def test_row_finger_hold_view3d_object_pencil_nav(b):
@@ -359,6 +359,25 @@ def test_row_finger_hold_view3d_object_pencil_nav(b):
 def test_row_finger_hold_view3d_select_pencil_nav(b):
     _particle_edit(b)
     _finger_hold_pencil_navigation(b)
+
+
+def test_row_pencil_hold_view3d_object(b):
+    b.work_with("PENCIL")
+    _record(b)
+    x, y = _free_point(b)
+    b.touch([(0, 1, "b", x, y, 0.5), (850, 1, "e", x, y, 0.0)])
+    kinds = _kinds(_events(b, settle=0.8))
+    assert "RIGHTMOUSE/PRESS" in kinds, kinds
+    assert not [k for k in kinds if k.startswith("LEFTMOUSE")], kinds
+
+
+def test_pencil_hold_does_not_open_a_menu_in_sculpt_mode(b):
+    b.work_with("PENCIL")
+    _sculpt(b)
+    _record(b)
+    x, y = _free_point(b)
+    b.touch([(0, 1, "b", x, y, 0.5), (850, 1, "e", x, y, 0.0)])
+    assert "RIGHTMOUSE" not in _types(_events(b))
 
 
 def test_row_finger_hold_view3d_paint_pencil(b):
@@ -708,6 +727,7 @@ def _still_runs(b, tools):
 def test_row_tool_drag(b):
     """A drag while a value tool runs (Bevel): the cursor moves by the drag's own travel from
     where it was, nothing is pressed, nothing pans; finger and Pencil alike."""
+    b.work_with("FINGERS")
     tools = _tool(b, "bevel")
     p = _free_point(b)
     # A first drag, so that the cursor's place before the measured ones is known.
@@ -763,6 +783,7 @@ def test_row_tool_hold(b):
 
 def test_row_tool_two_finger_tap(b):
     """A two-finger tap while a tool runs is Esc: the tool ends, and it is not undo."""
+    b.work_with("FINGERS")
     tools = _tool(b, "bevel")
     _finger_taps(b, 2)
     kinds = _kinds(_events(b))
@@ -772,6 +793,7 @@ def test_row_tool_two_finger_tap(b):
 
 def test_row_tool_point_tap(b):
     """A tap while a pointing tool runs (Loop Cut) moves the cursor to the tap; no press."""
+    b.work_with("FINGERS")
     tools = _tool(b, "loop_cut")
     p = _free_point(b)
     b.tap(p)
@@ -783,6 +805,7 @@ def test_row_tool_point_tap(b):
 
 def test_row_tool_point_drag(b):
     """A drag while a pointing tool runs: the cursor follows the touch; no press, no pan."""
+    b.work_with("FINGERS")
     tools = _tool(b, "loop_cut")
     p = _free_point(b)
     b.drag(p, (p[0] + 90.0, p[1]))
@@ -794,6 +817,7 @@ def test_row_tool_point_drag(b):
 
 def test_row_tool_point_double_tap(b):
     """A second tap is a tap like the first: the cursor, no TOUCH_DOUBLE_TAP."""
+    b.work_with("FINGERS")
     tools = _tool(b, "loop_cut")
     b.double_tap(_free_point(b))
     assert _types(_events(b)) == {"MOUSEMOVE"}, _kinds(_events(b))
@@ -809,10 +833,108 @@ def test_row_tool_point_hold(b):
 
 
 def test_row_tool_point_two_finger_tap(b):
+    b.work_with("FINGERS")
     tools = _tool(b, "loop_cut")
     _finger_taps(b, 2)
     assert "ESC/PRESS" in _kinds(_events(b))
     b.wait_until(lambda: not b.py(tools.MODAL), what="the tool ending")
+
+
+# ---------------------------------------------------------------------------- Pencil-first modal gestures
+
+def _pencil_modal(b, tool):
+    b.work_with("PENCIL")
+    return _tool(b, tool)
+
+
+def _blocked_modal_tap(b, tool, count):
+    tools = _pencil_modal(b, tool)
+    _finger_taps(b, count)
+    kinds = _kinds(_events(b))
+    assert not any(k.startswith(("ESC/", "TOUCH_TWO_FINGER_TAP/", "TOUCH_THREE_FINGER_TAP/"))
+                   for k in kinds), kinds
+    _still_runs(b, tools)
+
+
+def test_row_pencil_nav_value_undo(b):
+    _blocked_modal_tap(b, "bevel", 2)
+
+
+def test_row_pencil_nav_point_undo(b):
+    _blocked_modal_tap(b, "loop_cut", 2)
+
+
+def test_row_pencil_nav_value_redo(b):
+    _blocked_modal_tap(b, "bevel", 3)
+
+
+def test_row_pencil_nav_point_redo(b):
+    _blocked_modal_tap(b, "loop_cut", 3)
+
+
+def _swipe_down_three(b):
+    x, y = _free_point(b)
+    points = [(x - 45.0 * i, y - 90.0) for i in range(3)]
+    samples = [(0, i + 1, "b", px, py) for i, (px, py) in enumerate(points)]
+    for step in range(1, 10):
+        samples += [(step * 16, i + 1, "m", px, py + step * 12.0)
+                    for i, (px, py) in enumerate(points)]
+    samples += [(160, i + 1, "e", px, py + 108.0) for i, (px, py) in enumerate(points)]
+    b.touch(samples)
+
+
+def _escape_swipe(b, tool):
+    tools = _pencil_modal(b, tool)
+    _swipe_down_three(b)
+    kinds = _kinds(_events(b))
+    assert "ESC/PRESS" in kinds and "TOUCH_THREE_FINGER_TAP/PRESS" not in kinds, kinds
+    b.wait_until(lambda: not b.py(tools.MODAL), what="the tool ending")
+
+
+def test_row_pencil_nav_value_escape(b):
+    _escape_swipe(b, "bevel")
+
+
+def test_row_pencil_nav_point_escape(b):
+    _escape_swipe(b, "loop_cut")
+
+
+def test_escape_swipe_is_not_escape_when_idle(b):
+    b.work_with("PENCIL")
+    _record(b)
+    _swipe_down_three(b)
+    assert "ESC" not in _types(_events(b))
+
+
+def _blocked_modal_drag(b, tool):
+    tools = _pencil_modal(b, tool)
+    p = _free_point(b)
+    b.drag(p, (p[0] + 90.0, p[1]))
+    assert _events(b) == [], _kinds(_events(b))
+    _still_runs(b, tools)
+
+
+def test_row_pencil_nav_value_finger_drag(b):
+    _blocked_modal_drag(b, "bevel")
+
+
+def test_row_pencil_nav_point_finger_drag(b):
+    _blocked_modal_drag(b, "loop_cut")
+
+
+def test_row_pencil_nav_point_finger_tap(b):
+    tools = _pencil_modal(b, "loop_cut")
+    b.tap(_free_point(b))
+    assert _events(b) == [], _kinds(_events(b))
+    _still_runs(b, tools)
+
+
+def test_row_pencil_nav_point_finger_down(b):
+    tools = _pencil_modal(b, "loop_cut")
+    p = _free_point(b)
+    b.touch([(0, 1, "b") + p, (250, 1, "e") + p])
+    assert _events(b) == [], _kinds(_events(b))
+    _still_runs(b, tools)
 
 
 # ---------------------------------------------------------------------------- every row
