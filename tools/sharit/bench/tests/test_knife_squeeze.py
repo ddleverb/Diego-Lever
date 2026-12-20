@@ -97,3 +97,34 @@ def test_with_nothing_cut_squeezes_leave_the_knife_and_the_mesh_as_it_was(b):
         b.pencil_squeeze(b.view3d_point(0.38, 0.5), phases=(0, 2))
     b.wait_until(lambda: not _knife(b), timeout=4.0, what="the knife ended")
     assert b.py(EDGES) == edges, "the mesh changed"
+
+def test_pencil_knife_confirm_button_commits_and_hides(b):
+    """A finger can finish a Pencil cut, without another tap in the model."""
+    edges = _setup(b)
+    b.work_with("PENCIL")
+    b.wait_gone(ident="tool.confirm")
+    _line_across(b)
+    cancel = b.wait_for(ident="tool.cancel")
+    confirm = b.wait_for(ident="tool.confirm")
+    assert cancel.reachable and confirm.reachable
+    assert cancel.frame[0] < confirm.frame[0]
+    assert min(cancel.frame[2], cancel.frame[3], confirm.frame[2], confirm.frame[3]) >= 44.0
+    assert not b.find(ident="tool.value"), "Knife should have only the two actions"
+    assert b.py(EDGES) == edges
+    b.tap(confirm)
+    b.wait_until(lambda: not _knife(b), timeout=4.0, what="Knife confirmed by the bar")
+    assert b.py(EDGES) > edges, "Confirm did not make the cut"
+    b.wait_gone(ident="tool.confirm")
+    b.wait_gone(ident="tool.cancel")
+
+
+def test_pencil_knife_cancel_button_discards_and_hides(b):
+    """The tip can cancel an in-progress cut without adding another point."""
+    edges = _setup(b)
+    b.work_with("PENCIL")
+    _line_across(b)
+    b.pencil_tap(b.wait_for(ident="tool.cancel"))
+    b.wait_until(lambda: not _knife(b), timeout=4.0, what="Knife cancelled by the bar")
+    assert b.py(EDGES) == edges, "Cancel left a cut"
+    b.wait_gone(ident="tool.confirm")
+    b.wait_gone(ident="tool.cancel")

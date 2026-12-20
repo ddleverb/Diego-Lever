@@ -18,6 +18,7 @@
 
 namespace blender {
 struct wmWindow;
+struct wmOperator;
 struct bContext;
 }  // namespace blender
 
@@ -59,6 +60,10 @@ struct Entry {
 
 struct Tool {
   Kind kind = Kind::None;
+  /** Actions-only tools keep their own pointer behavior (e.g. Knife adds points on tap). */
+  bool buttons_only = false;
+  /** Non-owning identity for queued actions; never dereference after a UI callback. */
+  const wmOperator *instance = nullptr;
   /** The operator's `idname`, for the bar's accessibility. */
   std::string idname;
   /** One of Blender's own operators (not one written in Python). */
@@ -79,6 +84,9 @@ struct Tool {
 
 /** The tool that runs in \a win, none while Touch's frame is not up. */
 Tool read(const bContext *C, const wmWindow *win);
+
+/** True only while the same tool is still running in Touch. Guards delayed button actions. */
+bool target_is_current(const wmWindow *win, const wmOperator *instance, const std::string &idname);
 
 /** Only its #Kind (cheap enough to ask at every touch). */
 Kind kind(const wmWindow *win);

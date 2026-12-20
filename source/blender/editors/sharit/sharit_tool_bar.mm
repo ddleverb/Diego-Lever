@@ -18,6 +18,7 @@
 
 #import <UIKit/UIKit.h>
 
+#include <cstdint>
 #include <string>
 
 #import "SKButton.h"
@@ -73,6 +74,24 @@ static void key_send(const short type, const uint8_t modifier, const bool press,
   });
 }
 
+/** Finish only the same live operator that the bar displayed when tapped. */
+static void finish_send(const wmOperator *instance, const std::string &idname, const bool confirm)
+{
+  if (instance == nullptr) {
+    return;
+  }
+  enqueue_edit(nullptr, [instance, idname, confirm](bContext *C) {
+    wmWindowManager *wm = CTX_wm_manager(C);
+    wmWindow *win = wm ? static_cast<wmWindow *>(wm->windows.first()) : nullptr;
+    if (!running_tool::target_is_current(win, instance, idname)) {
+      return;
+    }
+    const short type = confirm ? EVT_RETKEY : EVT_ESCKEY;
+    WM_ios_input_send_key(win, type, true, 0);
+    WM_ios_input_send_key(win, type, false, 0);
+  });
+}
+
 /** Asks the tool again whether it takes numbers and which value it is on (after a key that can
  * change that). */
 static bool g_numbers_ask_again = false;
@@ -112,6 +131,8 @@ static void number_send(NSString *text)
   /** The modifier keys the bar holds down now (their `wmEvent` types). */
   NSMutableSet<NSNumber *> *_held;
   CGFloat _keys_width;
+  const wmOperator *_instance;
+  std::string _tool_id;
   /** The text of the edit that runs (the pad's expression, as Blender reads it). */
   NSString *_typing;
 }
@@ -134,16 +155,25 @@ static void number_send(NSString *text)
   _cancel = [SKButton buttonWithTitle:@"Cancel" icon:nil style:SKButtonStyleField];
   _cancel.accessibilityIdentifier = @"tool.cancel";
   _cancel.accessibilityLabel = @"Cancel";
+  _cancel.symbol = @"xmark";
+  __weak SHRunningToolBar *weak = self;
   [_cancel addAction:[UIAction actionWithHandler:^(UIAction *) {
-             key_send(EVT_ESCKEY, 0, true, true);
+             SHRunningToolBar *bar = weak;
+             if (bar != nil && !bar.hidden) {
+               finish_send(bar->_instance, bar->_tool_id, false);
+             }
            }]
       forControlEvents:UIControlEventPrimaryActionTriggered];
 
   _confirm = [SKButton buttonWithTitle:@"Confirm" icon:nil style:SKButtonStyleProminent];
   _confirm.accessibilityIdentifier = @"tool.confirm";
   _confirm.accessibilityLabel = @"Confirm";
+  _confirm.symbol = @"checkmark";
   [_confirm addAction:[UIAction actionWithHandler:^(UIAction *) {
-              key_send(EVT_RETKEY, 0, true, true);
+              SHRunningToolBar *bar = weak;
+              if (bar != nil && !bar.hidden) {
+                finish_send(bar->_instance, bar->_tool_id, true);
+              }
             }]
        forControlEvents:UIControlEventPrimaryActionTriggered];
 
@@ -172,11 +202,11 @@ static void number_send(NSString *text)
     [_cancel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:4.0],
     [_cancel.centerYAnchor constraintEqualToAnchor:content.centerYAnchor],
     [_cancel.heightAnchor constraintEqualToConstant:k_button],
-    [_cancel.widthAnchor constraintGreaterThanOrEqualToConstant:k_button],
+    [_cancel.widthAnchor constraintGreaterThanOrEqualToConstant:80.0],
     [_confirm.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-4.0],
     [_confirm.centerYAnchor constraintEqualToAnchor:content.centerYAnchor],
     [_confirm.heightAnchor constraintEqualToConstant:k_button],
-    [_confirm.widthAnchor constraintGreaterThanOrEqualToConstant:k_button],
+    [_confirm.widthAnchor constraintGreaterThanOrEqualToConstant:88.0],
     [_scroll.leadingAnchor constraintEqualToAnchor:_cancel.trailingAnchor constant:k_gap],
     [_scroll.trailingAnchor constraintEqualToAnchor:_confirm.leadingAnchor constant:-k_gap],
     [_scroll.topAnchor constraintEqualToAnchor:content.topAnchor],
@@ -385,6 +415,9 @@ static void number_send(NSString *text)
 
 - (void)sh_show:(const running_tool::Tool &)tool
 {
+  _instance = tool.instance;
+  _tool_id = tool.idname;
+  _scroll.hidden = tool.buttons_only;
   const CGPoint offset = _scroll.contentOffset;
   for (UIView *view in [_keys.arrangedSubviews copy]) {
     [_keys removeArrangedSubview:view];
@@ -413,6 +446,8 @@ static void number_send(NSString *text)
   }
   [_held removeAllObjects];
   _typing = nil;
+  _instance = nullptr;
+  _tool_id.clear();
   self.hidden = YES;
 }
 
@@ -426,12 +461,14 @@ static void number_send(NSString *text)
   }
   const CGRect bounds = host.bounds;
   const UIEdgeInsets safe = host.safeAreaInsets;
-  const CGFloat room = bounds.size.width - 2.0 * k_side;
   [_cancel layoutIfNeeded];
   [_confirm layoutIfNeeded];
   const CGFloat ends = [_cancel systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].width +
                        [_confirm systemLayoutSizeFittingSize:UILayoutFittingCompressedSize].width +
                        8.0 + 2.0 * k_gap;
+  /* Adapt the side clearance before squeezing either action in a narrow Stage Manager window. */
+  const CGFloat available = MAX(0.0, bounds.size.width - safe.left - safe.right - 8.0);
+  const CGFloat room = MIN(available, MAX(ends, bounds.size.width - 2.0 * k_side));
   const CGFloat width = MIN(room, ends + _keys_width);
   CGFloat bottom = bounds.size.height - safe.bottom - k_bottom;
   /* The row of reports and progress (the frame's), when it shows: the bar stands above it. */
@@ -459,10 +496,14 @@ static bool g_bar_shown = false;
 
 static std::string signature(const running_tool::Tool &tool)
 {
-  if (tool.kind == running_tool::Kind::None) {
+  if (tool.kind == running_tool::Kind::None && !tool.buttons_only) {
     return "";
   }
-  std::string text = tool.idname;
+  std::string text = tool.idname + "@" +
+                     std::to_string(reinterpret_cast<std::uintptr_t>(tool.instance));
+  if (tool.buttons_only) {
+    return text + "#actions";
+  }
   if (tool.numbers) {
     text += "#" + std::to_string(tool.number_index) + "/" + std::to_string(tool.number_count) +
             "u" + std::to_string(tool.number_unit) + "=" + tool.number_text;
@@ -536,7 +577,7 @@ void bar_tick(bContext *C)
     number_count = numbers ? idx_max + 1 : 1;
     number_unit = numbers ? unit : 0;
   }
-  else if (rows.empty()) {
+  else if (rows.empty() || tool.buttons_only) {
     asked_for.clear();
     numbers = false;
     g_numbers_ask_again = false;
@@ -548,7 +589,7 @@ void bar_tick(bContext *C)
     ED_numinput_sharit_probe_set();
     WM_ios_input_send_key(const_cast<wmWindow *>(win), EVT_UNKNOWNKEY, true, 0);
   }
-  tool.numbers = numbers && !rows.empty();
+  tool.numbers = numbers && !rows.empty() && !tool.buttons_only;
   tool.number_index = number_index;
   tool.number_count = number_count;
   tool.number_unit = number_unit;

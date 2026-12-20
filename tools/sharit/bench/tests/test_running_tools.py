@@ -193,6 +193,7 @@ def test_bevel_keys_on_the_bar_do_what_blender_s_keys_do(b):
 def test_bevel_confirm_and_cancel_are_the_bar_s(b):
     """Confirm ends the tool and keeps what it made; Cancel ends it and keeps nothing; a tap in
     the view does neither (the user's decision 32)."""
+    b.work_with("PENCIL")
     bevel(b)
     before = b.py(COUNTS)
     b.tap(key(b, "Segments, increase"))
@@ -204,11 +205,12 @@ def test_bevel_confirm_and_cancel_are_the_bar_s(b):
     time.sleep(0.4)
     assert b.py(MODAL) == ["MESH_OT_bevel"], "a touch in the view ended the tool"
     assert b.py(prop("segments")) == [2]
-    b.tap(b.one(ident="tool.confirm"))
+    b.pencil_tap(b.one(ident="tool.confirm"))
     _ended(b)
     assert b.py(LAST_OPERATOR) == ["MESH_OT_bevel"]
 
     b.reset()
+    b.work_with("PENCIL")
     bevel(b)
     b.tap(key(b, "Segments, increase"))
     b.wait_until(lambda: b.py(prop("segments")) == [2], what="two segments")

@@ -390,6 +390,17 @@ static void steppers_from_modal_keymap(const wmOperator *op, Tool &tool)
   }
 }
 
+bool target_is_current(const wmWindow *win,
+                       const wmOperator *instance,
+                       const std::string &idname)
+{
+  if (!bar_is_there() || instance == nullptr) {
+    return false;
+  }
+  const wmOperator *current = modal_operator(win);
+  return current == instance && current->type != nullptr && idname == current->type->idname;
+}
+
 Tool read(const bContext *C, const wmWindow *win)
 {
   Tool tool;
@@ -397,7 +408,22 @@ Tool read(const bContext *C, const wmWindow *win)
     return tool;
   }
   const wmOperator *op = modal_operator(win);
-  if (begun_by_a_held_drag(win, op) || op == nullptr) {
+  const bool held_drag = begun_by_a_held_drag(win, op);
+  if (op == nullptr) {
+    return tool;
+  }
+  /* Knife's clicks add points, not confirmations. In Pencil mode, show just the explicit
+   * actions as soon as the cut starts (even if initiated by a Pencil press). Keep kind() and
+   * the input table unchanged, so the tip still adds points exactly as before. */
+  if (U.interface_style.work_with == USER_WORK_WITH_PENCIL &&
+      STREQ(op->type->idname, "MESH_OT_knife_tool"))
+  {
+    tool.buttons_only = true;
+    tool.instance = op;
+    tool.idname = op->type->idname;
+    return tool;
+  }
+  if (held_drag) {
     return tool;
   }
   const Vector<Line> lines = tool_lines(win, op);
@@ -405,6 +431,7 @@ Tool read(const bContext *C, const wmWindow *win)
   if (tool.kind == Kind::None) {
     return tool;
   }
+  tool.instance = op;
   tool.idname = op->type->idname;
   tool.blender_own = op->type->rna_ext.srna == nullptr;
   UNUSED_VARS(C);
