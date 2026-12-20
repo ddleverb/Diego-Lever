@@ -1,0 +1,170 @@
+name: Build iPad Pencil IPA
+
+# A push changing this workflow requests a build; ordinary source edits do not.
+on:
+  push:
+    branches: [ipad-pencil-controls]
+    paths:
+      - '.github/workflows/build-ipad-pencil.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipad-pencil-ipa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Public repo standard runner only; never a paid xlarge runner.
+    if: github.repository == 'ddleverb/Diego-Lever' && github.ref == 'refs/heads/ipad-pencil-controls'
+    runs-on: xcode-27
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Inspect runner and reserve disk space
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test -n "${RUNNER_TEMP:-}"
+          keep=/Applications/Xcode_27.2.app
+          test -d "$keep/Contents/Developer" || { echo "::error::Xcode 27.2 is not installed on the runner"; exit 1; }
+          keep_real="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$keep")"
+          sudo xcode-select -s "$keep_real/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          cmake --version
+          git lfs version
+          df -h "$RUNNER_TEMP"
+          # This is an ephemeral hosted runner. Only remove unused, real Xcode apps.
+          for candidate in /Applications/Xcode*.app; do
+            if [[ -d "$candidate" && ! -L "$candidate" && "$candidate" != "$keep_real" ]]; then
+              echo "Removing unused Xcode: $candidate"
+              sudo rm -rf -- "$candidate"
+            fi
+          done
+          df -h "$RUNNER_TEMP"
+          avail="$(df -Pk "$RUNNER_TEMP" | awk 'END {print $4}')"
+          if (( avail < 40 * 1024 * 1024 )); then
+            echo "::error::Less than 40 GiB available after cleanup; this build needs approximately 60 GB total"
+            exit 1
+          fi
+
+      - name: Check out the Pencil branch at this commit
+        uses: actions/checkout@v4
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
+        with:
+          fetch-depth: 1
+          lfs: false
+          persist-credentials: false
+
+      - name: Fetch source assets and host libraries
+        run: |
+          set -euo pipefail
+          git lfs install --local --skip-smudge
+          # Use Blender's official asset store first, not the fork owner's LFS quota.
+          git remote add blender-lfs https://projects.blender.org/blender/blender.git
+          if ! git lfs fetch --exclude='tests/**' blender-lfs HEAD; then
+            git remote add port-lfs https://github.com/arshlevon/-S-.git
+            git lfs fetch --exclude='tests/**' port-lfs HEAD
+          fi
+          git lfs checkout
+          python3 - <<'PY'
+          import pathlib, subprocess, sys
+          missing = []
+          for raw in subprocess.check_output(['git','lfs','ls-files','--name-only']).splitlines():
+              if not raw:
+                  continue
+              name = raw.decode('utf-8', 'surrogateescape')
+              if name.startswith('tests/'):
+                  continue
+              path = pathlib.Path(name)
+              if not path.is_file():
+                  missing.append(name)
+                  continue
+              with path.open('rb') as f:
+                  if f.read(43).startswith(b'version https://git-lfs.github.com/spec/v1'):
+                      missing.append(name)
+          if missing:
+              print('Missing LFS files:', *missing[:30], sep='\n')
+              sys.exit(1)
+          PY
+          # Fetch the pinned macOS submodule for host build tools, not a moving source branch.
+          GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --checkout --depth 1 lib/macos_arm64
+          git -C lib/macos_arm64 lfs pull
+          test -d lib/macos_arm64/python
+          df -h "$RUNNER_TEMP"
+
+      - name: Download and verify the port's iPad libraries
+        run: |
+          set -euo pipefail
+          mkdir -p lib
+          archive="$RUNNER_TEMP/lib-ios_arm64.tar.xz"
+          curl --fail --location --retry 4 --output "$archive" \
+            'https://github.com/arshlevon/-S-/releases/download/beta-1.04/lib-ios_arm64.tar.xz'
+          echo "e4abcbf57a8d096e603db3e9b8eb142579297ba86352f3e3aa923ddc0b904e53  $archive" | shasum -a 256 -c
+          tar -xJf "$archive" -C lib
+          rm -f "$archive"
+          test -d lib/ios_arm64/python
+          du -sh lib/ios_arm64 lib/macos_arm64
+          df -h "$RUNNER_TEMP"
+          avail="$(df -Pk "$RUNNER_TEMP" | awk 'END {print $4}')"
+          if (( avail < 31 * 1024 * 1024 )); then
+            echo "::error::Less than 31 GiB remains for the approximately 26 GB build and IPA packaging"
+            exit 1
+          fi
+
+      - name: Configure release for a physical arm64 iPad
+        run: |
+          set -euo pipefail
+          cmake -S . -B "$RUNNER_TEMP/build_ios" -G Xcode \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAPPLE_TARGET_DEVICE=ios \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DWITH_SHARIT_BENCH=OFF \
+            -DWITH_SHARIT_APPLE_PAY=OFF \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED=NO
+          df -h "$RUNNER_TEMP"
+
+      - name: Build unsigned iPad application
+        run: |
+          set -euo pipefail
+          xcodebuild -project "$RUNNER_TEMP/build_ios/Blender.xcodeproj" \
+            -target install -configuration Release -sdk iphoneos -jobs 2 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            PRODUCT_BUNDLE_IDENTIFIER=com.ddleverb.blender.pencil build
+          df -h "$RUNNER_TEMP"
+
+      - name: Package and validate unsigned IPA
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/build_ios/bin/Release/Blender.app"
+          test -d "$app/Assets"
+          executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          test -x "$app/$executable"
+          file "$app/$executable"
+          lipo -verify_arch arm64 "$app/$executable"
+          xcrun vtool -show-build "$app/$executable" | tee "$RUNNER_TEMP/platform.txt"
+          grep -E 'platform (IOS|iOS)' "$RUNNER_TEMP/platform.txt"
+          mkdir -p "$RUNNER_TEMP/ipa-output"
+          zsh release/ios/tools/package_ipa.sh "$app" "$RUNNER_TEMP/ipa-output/Blender-Pencil.ipa"
+          cd "$RUNNER_TEMP/ipa-output"
+          unzip -tq Blender-Pencil.ipa
+          shasum -a 256 Blender-Pencil.ipa > SHA256SUMS.txt
+          echo "Source commit: $GITHUB_SHA" > BUILD.txt
+          xcodebuild -version >> BUILD.txt
+          echo 'Unsigned IPA; sign every nested Mach-O when installing.' >> BUILD.txt
+
+      - name: Upload IPA (3-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blender-Pencil-iPad-unsigned
+          path: ${{ runner.temp }}/ipa-output/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
