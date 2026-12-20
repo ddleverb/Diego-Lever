@@ -118,6 +118,32 @@ jobs:
             exit 1
           fi
 
+      - name: Relocate bundled iPad dependency metadata
+        run: |
+          set -euo pipefail
+          # The upstream archive contains CMake exports from the original
+          # developer's machine. Rewrite only that known dependency prefix.
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("lib/ios_arm64").resolve()
+          old = b"/Users/arshlevon/Developer/build_ios_5.3/deps_arm64/Release"
+          new = str(root).encode()
+          assert (root / "png/include").is_dir(), "Bundled PNG headers missing"
+          changed = []
+          for path in root.rglob("*"):
+              if path.is_symlink() or not path.is_file():
+                  continue
+              if path.suffix not in {".cmake", ".pc", ".la"}:
+                  continue
+              data = path.read_bytes()
+              if old in data:
+                  path.write_bytes(data.replace(old, new))
+                  changed.append(str(path.relative_to(root)))
+          if not changed:
+              raise RuntimeError("Expected upstream dependency paths were not found")
+          print("Relocated dependency metadata:", *changed, sep="\n")
+          PY
+
       - name: Configure release for a physical arm64 iPad
         run: |
           set -euo pipefail
