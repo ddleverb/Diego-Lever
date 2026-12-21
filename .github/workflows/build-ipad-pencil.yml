@@ -160,11 +160,74 @@ jobs:
       - name: Build unsigned iPad application
         run: |
           set -euo pipefail
-          xcodebuild -project "$RUNNER_TEMP/build_ios/Blender.xcodeproj" \
+          mkdir -p "$RUNNER_TEMP/build-diagnostics"
+          log="$RUNNER_TEMP/build-diagnostics/xcodebuild.log"
+          touch "$log"
+          # Keep the full compiler output as an artifact, not tens of
+          # thousands of lines in the Actions console.
+          (
+            while sleep 120; do
+              echo "Build still running ($(date -u)); log size: $(wc -c < "$log") bytes"
+              df -h "$RUNNER_TEMP"
+            done
+          ) &
+          heartbeat=$!
+          trap 'kill "$heartbeat" 2>/dev/null || true' EXIT
+          if xcodebuild -quiet -project "$RUNNER_TEMP/build_ios/Blender.xcodeproj" \
             -target install -configuration Release -sdk iphoneos -jobs 2 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            PRODUCT_BUNDLE_IDENTIFIER=com.ddleverb.blender.pencil build
+            PRODUCT_BUNDLE_IDENTIFIER=com.ddleverb.blender.pencil build >"$log" 2>&1; then
+            status=0
+          else
+            status=$?
+          fi
+          kill "$heartbeat" 2>/dev/null || true
+          wait "$heartbeat" 2>/dev/null || true
+          trap - EXIT
           df -h "$RUNNER_TEMP"
+          if (( status != 0 )); then
+            # Surface actionable errors even if the raw log is too big for APIs.
+            python3 - "$log" "$RUNNER_TEMP/build-diagnostics/error-summary.txt" <<'PY'
+          import pathlib, re, sys
+          from collections import deque
+          log, out = map(pathlib.Path,sys.argv[1:])
+          pattern = re.compile(r"(?:fatal error:|(?:^|\s)error:|undefined symbols|duplicate symbol|(?:^|\s)ld: |no space left|disk full|out of memory|(?:^|\s)killed(?:\s|:|$)|command .* failed|build failed|the following build commands failed|(?:^|\s)PhaseScriptExecution.*failed)",re.I)
+          before, tail = deque(maxlen=3), deque(maxlen=80)
+          matches, selected = 0, []
+          diagnostics = []
+          after = 0
+          with log.open(errors="replace") as fh:
+              for line in fh:
+                  line = line.rstrip("\n")[:800]
+                  tail.append(line)
+                  if pattern.search(line) and matches < 25:
+                      matches += 1
+                      if len(diagnostics) < 5:
+                          diagnostics.append(line)
+                      selected.extend(["",*before,line])
+                      after = 5
+                  elif after:
+                      selected.append(line)
+                      after -= 1
+                  before.append(line)
+          result = "\n".join(["Compiler/linker errors:",*selected,"","Last 80 lines:",*tail])
+          out.write_text(result+"\n")
+          print(result)
+          for diagnostic in diagnostics:
+              print('::error::' + diagnostic.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+          PY
+            echo "::error::Xcode build failed (exit code $status). See the error summary above and the build-diagnostics artifact."
+            exit "$status"
+          fi
+
+      - name: Upload build diagnostics if compilation failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blender-Pencil-build-diagnostics
+          path: ${{ runner.temp }}/build-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Package and validate unsigned IPA
         run: |
