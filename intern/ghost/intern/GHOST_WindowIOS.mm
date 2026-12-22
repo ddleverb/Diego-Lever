@@ -1305,6 +1305,9 @@ extern "C" bool GHOST_iosPencilBarrelSqueeze(CGPoint point, bool has_point, int 
   }
   /* The momentum's display link holds this object and ticks into `window` every frame. */
   [self stopMomentum];
+  /* Haptics keep the last touched view by address only: a Pencil hold after this window closed
+   * (Preferences, a render) reached the freed view and crashed. */
+  GHOST_iosHapticSetPoint(nullptr, 0.0, 0.0);
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   self.userInteractionEnabled = NO;
   UIView *view = window->getView();

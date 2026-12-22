@@ -134,6 +134,11 @@ def _metal_prewarm():
     # iOS: compile the Metal kernels in the background a few seconds after launch, so the first
     # render doesn't wait minutes for them (after a new install or an update). Cached kernels make
     # this cheap on later launches.
+    # Only once a scene uses Cycles: the iPad has one Metal compiler, and while it is busy with
+    # these kernels EEVEE's viewport blocks the main thread waiting for its own shaders.
+    import bpy
+    if not any(scene.render.engine == 'CYCLES' for scene in bpy.data.scenes):
+        return 2.0
     try:
         import _cycles
         _cycles.metal_prewarm()

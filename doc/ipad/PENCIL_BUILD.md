@@ -32,6 +32,10 @@ IPA sin firma para iPad físico (arm64, iPadOS 16 o posterior), a partir de -=S=
   mide del drawable; antes se usaba la de la pantalla y todo quedaba un 16 % corrido.
 - Un dedo rota la vista también mientras corre mover, rotar, escalar o extruir (modo Pencil). El
   valor no cambia. En Bevel, Inset y Loop Cut un dedo sigue sin hacer nada.
+- Los kernels de Cycles se precompilan solo si una escena usa Cycles. Antes se hacía siempre y
+  dejaba al visor de EEVEE esperando al compilador de Metal; si se salía de la app, iPadOS la cerraba.
+- Mantener presionado el Pencil después de cerrar una ventana (Preferencias, un render) ya no cierra
+  la app.
 
 ## Compilar
 
