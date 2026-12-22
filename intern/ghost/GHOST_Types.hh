@@ -847,6 +847,8 @@ enum GHOST_TIOSInputAction {
   /** As #GHOST_kIOSInputPanTwoFingers and #GHOST_kIOSInputZoom, each event read with Alt held
    * (#GHOST_TEventTrackpadData::holdAlt): a running transform's navigation. */
   GHOST_kIOSInputPanTwoFingersAlt,
+  /** The same for #GHOST_kIOSInputPanOneFinger: one finger orbits while a transform runs. */
+  GHOST_kIOSInputPanOneFingerAlt,
   GHOST_kIOSInputZoomAlt,
 };
 

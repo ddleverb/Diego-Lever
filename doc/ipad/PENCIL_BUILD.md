@@ -30,6 +30,8 @@ IPA sin firma para iPad físico (arm64, iPadOS 16 o posterior), a partir de -=S=
   herramienta. Rotar y escalar se activan en Viewport Gizmos.
 - Los toques caen donde se dibuja también con la pantalla del iPad en "Más espacio". La escala se
   mide del drawable; antes se usaba la de la pantalla y todo quedaba un 16 % corrido.
+- Un dedo rota la vista también mientras corre mover, rotar, escalar o extruir (modo Pencil). El
+  valor no cambia. En Bevel, Inset y Loop Cut un dedo sigue sin hacer nada.
 
 ## Compilar
 

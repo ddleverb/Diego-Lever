@@ -1590,7 +1590,8 @@ extern "C" bool GHOST_iosPencilBarrelSqueeze(CGPoint point, bool has_point, int 
                                                                   event_info.translation.x,
                                                                   event_info.translation.y,
                                                                   false,
-                                                                  1));
+                                                                  1,
+                                                                  event_info.hold_alt));
           break;
         case UserInputEvent::EventTypes::PAN_GESTURE_TWO_FINGERS:
           system->pushEvent(std::make_unique<GHOST_EventTrackpad>(system->getMilliSeconds(),
@@ -1772,7 +1773,8 @@ extern "C" bool GHOST_iosPencilBarrelSqueeze(CGPoint point, bool has_point, int 
   /* Touch navigation: a second finger landing during a one-finger orbit starts the two-finger
    * pan (with the pinch), as if the gesture had started with two fingers. The orbit itself
    * stops (see #handlePan). Elsewhere a one-finger drag stays a plain drag. */
-  if ((pan_action == GHOST_kIOSInputPanOneFinger || pan_action == GHOST_kIOSInputCursorMove) &&
+  if ((pan_action == GHOST_kIOSInputPanOneFinger ||
+       pan_action == GHOST_kIOSInputPanOneFingerAlt || pan_action == GHOST_kIOSInputCursorMove) &&
       ((gestureRecognizer == pan_gesture_recognizer &&
         otherGestureRecognizer == pan2f_gesture_recognizer) ||
        (gestureRecognizer == pan2f_gesture_recognizer &&
@@ -2509,6 +2511,7 @@ static bool pencil_touch_is_contact(UITouch *touch)
     /* The Pencil comes down into a finger's drag: that drag ends where it is (a pressed button
      * is let go; an orbit just stops), and its later events are ignored. */
     if (pan_action != GHOST_kIOSInputNone && pan_action != GHOST_kIOSInputPanOneFinger &&
+        pan_action != GHOST_kIOSInputPanOneFingerAlt &&
         pan_action != GHOST_kIOSInputCursorMove && pan_action != GHOST_kIOSInputRelativeMove &&
         pan_action != GHOST_kIOSInputCursorDrag && pan_last_known)
     {
@@ -2632,14 +2635,21 @@ static bool pencil_touch_is_contact(UITouch *touch)
    * view's main region it does nothing (two fingers pan those). No click-drag is sent, so the
    * active tool (box select etc.) does not run under the finger. The events stay at the
    * starting point so they keep going to that region when the finger leaves it. */
-  if (pan_action == GHOST_kIOSInputPanOneFinger || pan_action == GHOST_kIOSInputCursorMove) {
+  const bool orbit_in_transform = pan_action == GHOST_kIOSInputPanOneFingerAlt;
+  if (pan_action == GHOST_kIOSInputPanOneFinger || orbit_in_transform ||
+      pan_action == GHOST_kIOSInputCursorMove)
+  {
     UserInputEvent nav_info(&pan_start_point, nullptr, nullptr, false);
+    nav_info.hold_alt = orbit_in_transform;
     if (sender.state == UIGestureRecognizerStateBegan) {
       /* -=S=- (sculpt, 12-09): from zero, so the first move sends the travel since the finger
        * landed (`translation` counts from there): what is under the finger stays under it. */
       [sender setCachedTranslation:CGPointZero];
       pan1_remainder = CGPointZero;
-      nav_info.add_event(UserInputEvent::EventTypes::CURSOR_MOVE);
+      /* (A running transform follows the cursor: only the view may move.) */
+      if (!orbit_in_transform) {
+        nav_info.add_event(UserInputEvent::EventTypes::CURSOR_MOVE);
+      }
     }
     else if (sender.state == UIGestureRecognizerStateChanged) {
       CGPoint relative_translation = [sender getRelativeTranslation:translation];
@@ -2655,7 +2665,7 @@ static bool pencil_touch_is_contact(UITouch *touch)
         nav_multi_touch = true;
         [self sk_logMultiTouch:"second finger during a drag" event:nil];
       }
-      const bool send = !nav_multi_touch && pan_action == GHOST_kIOSInputPanOneFinger &&
+      const bool send = !nav_multi_touch && pan_action != GHOST_kIOSInputCursorMove &&
                         !CGPointEqualToPoint(relative_translation, CGPointMake(0.0f, 0.0f));
       if (send) {
         pan1_remainder.x += relative_translation.x;
@@ -2683,7 +2693,9 @@ static bool pencil_touch_is_contact(UITouch *touch)
       /* Leave Blender's cursor where the finger lifted, so keyboard shortcuts act on the view
        * under it. */
       nav_info.location = touch_point;
-      nav_info.add_event(UserInputEvent::EventTypes::CURSOR_MOVE);
+      if (!orbit_in_transform) {
+        nav_info.add_event(UserInputEvent::EventTypes::CURSOR_MOVE);
+      }
       pan_region_flags = 0;
       pan_action = GHOST_kIOSInputNone;
       GHOST_iosTouchLog([NSString stringWithFormat:@"drag ended (state %d) after %d moves",

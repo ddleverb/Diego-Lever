@@ -20,7 +20,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 WM = ROOT / "source/blender/windowmanager"
 
-# (what the user does, pointer, gesture, region, state, expected action)
+# (what the user does, pointer, gesture, region, state, expected action[, what runs])
 CASES = [
     ("one finger orbits, Object/Edit/Pose", "Finger", "Drag", "VIEW3D_OBJECT", "IDLE", "PanOneFinger"),
     ("one finger orbits while sculpting", "Finger", "Drag", "VIEW3D_PAINT", "IDLE", "PanOneFinger"),
@@ -36,6 +36,8 @@ CASES = [
     ("Pencil hold never interrupts sculpting", "Pencil", "Hold", "VIEW3D_PAINT", "IDLE", "None"),
     ("Pencil hold never interrupts a tool", "Pencil", "Hold", "VIEW3D_OBJECT", "TOOL_VALUE", "None"),
     ("finger tap does not select", "Finger", "Tap", "VIEW3D_OBJECT", "IDLE", "CursorMove"),
+    ("one finger orbits during a transform", "Finger", "Drag", "VIEW3D_OBJECT", "TOOL_VALUE", "PanOneFingerAlt", "TRANSFORM_ALT"),
+    ("Pencil drag still moves the transform", "Pencil", "Drag", "VIEW3D_OBJECT", "TOOL_VALUE", "RelativeMove", "TRANSFORM_ALT"),
     ("finger drag does not change a tool", "Finger", "Drag", "VIEW3D_OBJECT", "TOOL_VALUE", "None"),
     ("three-finger swipe cancels a value tool", "Finger", "ThreeFingerSwipeDown", "VIEW3D_OBJECT", "TOOL_VALUE", "CancelKey"),
     ("three-finger swipe cancels a point tool", "Finger", "ThreeFingerSwipeDown", "VIEW3D_OBJECT", "TOOL_POINT", "CancelKey"),
@@ -60,10 +62,10 @@ def main():
     parts.append(cut(table, "enum Style {", "\n}  // namespace\n").replace("}  // namespace", ""))
     parts.append(cut(table, "int WM_ios_input_action(", "\n}\n"))
     parts.append("int main() { int bad = 0;")
-    for text, pointer, gesture, region, state, action in CASES:
+    for text, pointer, gesture, region, state, action, *running in CASES:
         parts.append(
             f'{{ int got = WM_ios_input_action(GHOST_kIOSPointer{pointer}, GHOST_kIOSGesture{gesture}, '
-            f'WM_IOS_REGION_{region}, WM_IOS_INPUT_{state}, false, true, false, WM_IOS_RUNNING_NONE, '
+            f'WM_IOS_REGION_{region}, WM_IOS_INPUT_{state}, false, true, false, WM_IOS_RUNNING_{running[0] if running else "NONE"}, '
             f'true, false, nullptr, true); bool ok = got == GHOST_kIOSInput{action}; bad += !ok; '
             f'printf("%s  {text}: {action}%s\\n", ok ? "ok  " : "FAIL", ok ? "" : " expected"); }}')
     parts.append("return bad != 0; }")

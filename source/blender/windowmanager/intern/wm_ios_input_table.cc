@@ -104,6 +104,8 @@ const Row table[] = {
     {"pencil_nav_value_undo", GHOST_kIOSPointerFinger, GHOST_kIOSGestureTwoFingerTap, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
     {"pencil_nav_value_redo", GHOST_kIOSPointerFinger, GHOST_kIOSGestureThreeFingerTap, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
     {"pencil_nav_value_escape", GHOST_kIOSPointerFinger, GHOST_kIOSGestureThreeFingerSwipeDown, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputCancelKey, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
+    /* A transform navigates while it runs (as with two fingers, below): one finger orbits. */
+    {"pencil_nav_transform_finger_drag", GHOST_kIOSPointerFinger, GHOST_kIOSGestureDrag, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputPanOneFingerAlt, PIE_ANY, -1, WM_IOS_RUNNING_TRANSFORM_ALT, -1, -1, PENCIL_NAVIGATION},
     {"pencil_nav_value_finger_drag", GHOST_kIOSPointerFinger, GHOST_kIOSGestureDrag, K_ANY, WM_IOS_INPUT_TOOL_VALUE, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
     {"pencil_nav_point_undo", GHOST_kIOSPointerFinger, GHOST_kIOSGestureTwoFingerTap, K_ANY, WM_IOS_INPUT_TOOL_POINT, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},
     {"pencil_nav_point_redo", GHOST_kIOSPointerFinger, GHOST_kIOSGestureThreeFingerTap, K_ANY, WM_IOS_INPUT_TOOL_POINT, STYLE_BLENDER, GHOST_kIOSInputNone, PIE_ANY, -1, -1, -1, -1, PENCIL_NAVIGATION},

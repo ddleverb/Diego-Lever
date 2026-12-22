@@ -2702,8 +2702,11 @@ static int wm_ghost_ios_input_action(GHOST_IWindow *ghost_window,
     pie_on = GHOST_iosPieSystemActive();
     setting_ignore = GHOST_iosPencilSettingIgnored(gesture);
   }
-  /* Two fingers: what runs modally (a transform navigates with Alt; Fly and Walk take none). */
-  const int running = ELEM(gesture, GHOST_kIOSGestureTwoFingerDrag, GHOST_kIOSGesturePinch) ?
+  /* Navigation: what runs modally (a transform navigates with Alt; Fly and Walk take none). */
+  const int running = ELEM(gesture,
+                           GHOST_kIOSGestureDrag,
+                           GHOST_kIOSGestureTwoFingerDrag,
+                           GHOST_kIOSGesturePinch) ?
                           ED_sharit_running_tool_two_fingers(win) :
                           int(WM_IOS_RUNNING_NONE);
   /* A finger's hold in Pencil mode (where a click paints, the hold is a resting hand's). */

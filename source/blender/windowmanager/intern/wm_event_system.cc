@@ -6299,7 +6299,14 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
 
       copy_v2_v2_int(event.xy, &pd->x);
       wm_cursor_position_from_ghost_screen_coords(win, &event.xy[0], &event.xy[1]);
-      copy_v2_v2_int(event_state->xy, event.xy);
+      /* A running transform's navigation leaves the cursor alone: the Pencil goes on from where it
+       * was, or the value would jump to where the fingers were. */
+#if (WITH_APPLE_CROSSPLATFORM)
+      if (!pd->holdAlt)
+#endif
+      {
+        copy_v2_v2_int(event_state->xy, event.xy);
+      }
       event.val = KM_NOTHING;
 
       /* The direction is inverted from the device due to system preferences. */
