@@ -61,7 +61,7 @@
 	<key>CFBundleGetInfoString</key>
 	<string>${MACOSX_BUNDLE_LONG_VERSION_STRING}, -=S=- contributors</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.y5n465vuqg.blender</string>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

@@ -128,3 +128,20 @@ def test_pencil_knife_cancel_button_discards_and_hides(b):
     assert b.py(EDGES) == edges, "Cancel left a cut"
     b.wait_gone(ident="tool.confirm")
     b.wait_gone(ident="tool.cancel")
+
+
+def test_pencil_knife_escape_swipe_discards(b):
+    """Three fingers swiping down cancel the Knife, as they cancel the bar's other tools."""
+    edges = _setup(b)
+    b.work_with("PENCIL")
+    _line_across(b)
+    x, y = b.view3d_point(0.7, 0.3)
+    points = [(x - 45.0 * i, y) for i in range(3)]
+    samples = [(0, i + 1, "b", px, py) for i, (px, py) in enumerate(points)]
+    for step in range(1, 10):
+        samples += [(step * 16, i + 1, "m", px, py + step * 12.0)
+                    for i, (px, py) in enumerate(points)]
+    samples += [(160, i + 1, "e", px, py + 108.0) for i, (px, py) in enumerate(points)]
+    b.touch(samples)
+    b.wait_until(lambda: not _knife(b), timeout=4.0, what="Knife cancelled by the swipe")
+    assert b.py(EDGES) == edges, "the swipe left a cut"

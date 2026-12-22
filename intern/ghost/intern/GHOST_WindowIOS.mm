@@ -5141,7 +5141,7 @@ void GHOST_WindowIOS::resignKeyWindow()
   system_ios_->current_active_window_ = nullptr;
 }
 
-CGPoint GHOST_WindowIOS::scalePointToWindow(CGPoint &point)
+CGPoint GHOST_WindowIOS::scalePointToWindow(const CGPoint &point)
 {
   CGPoint scaled_point;
   scaled_point.x = point.x * getWindowScaleFactor();

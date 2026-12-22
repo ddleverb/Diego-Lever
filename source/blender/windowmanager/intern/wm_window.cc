@@ -2672,8 +2672,13 @@ static int wm_ghost_ios_input_action(GHOST_IWindow *ghost_window,
    * Blender's: that takes the touch). */
   const wmWindow *win = ghost_window ? static_cast<wmWindow *>(ghost_window->getUserData()) :
                                        nullptr;
-  const int tool = WM_ios_input_gesture_asks_region(gesture) ? ED_sharit_running_tool_kind(win) :
-                                                               0;
+  int tool = WM_ios_input_gesture_asks_region(gesture) ? ED_sharit_running_tool_kind(win) : 0;
+  /* The Knife is not a tool of the table (the tip keeps adding points), except to cancel it. */
+  if (gesture == GHOST_kIOSGestureThreeFingerSwipeDown && tool == 0 &&
+      ED_sharit_running_tool_is_knife(win))
+  {
+    tool = 2;
+  }
   if (tool != 0) {
     eWM_IOSInputState popup = WM_IOS_INPUT_IDLE;
     wm_ios_touch_region_kind(ghost_window, x, y, &popup);

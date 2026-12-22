@@ -88,6 +88,9 @@ Tool read(const bContext *C, const wmWindow *win);
 /** True only while the same tool is still running in Touch. Guards delayed button actions. */
 bool target_is_current(const wmWindow *win, const wmOperator *instance, const std::string &idname);
 
+/** The Knife runs. It has no #Kind (its taps add points), but the Escape swipe must reach it. */
+bool is_knife(const wmWindow *win);
+
 /** Only its #Kind (cheap enough to ask at every touch). */
 Kind kind(const wmWindow *win);
 
@@ -118,4 +121,7 @@ int ED_sharit_running_tool_kind(const wmWindow *win);
 /** What two fingers are while an operator runs modally (#running_tool::two_fingers): 1 a
  * transform in a 3D view that navigates with Alt, 2 Fly or Walk, else 0. For the input table. */
 int ED_sharit_running_tool_two_fingers(const wmWindow *win);
+
+/** The Knife runs in \a win (for the three-finger Escape swipe). */
+bool ED_sharit_running_tool_is_knife(const wmWindow *win);
 }  // namespace blender

@@ -1,0 +1,39 @@
+# Compilación Blender Pencil (rama `ipad-pencil-controls`)
+
+IPA sin firma para iPad físico (arm64, iPadOS 16 o posterior), a partir de -=S=- / Blender 5.3.
+
+## Controles en modo Pencil (interfaz Touch)
+
+| Gesto | Acción |
+|---|---|
+| Arrastrar un dedo | Rotar la vista |
+| Arrastrar dos dedos / pellizcar | Desplazar / zoom |
+| Toque de dos / tres dedos | Deshacer / rehacer |
+| Toque con el Pencil | Seleccionar; con **Multi-Select** activo, agregar o quitar |
+| Mantener quieto el Pencil (Objeto, Edición, Pose) | Menú contextual (clic derecho) |
+| Deslizar tres dedos hacia abajo con una herramienta activa | Cancelar (ESC), incluido Knife |
+| Botones **Cancel** / **Confirm** | Cancelar / confirmar la herramienta activa |
+
+## Correcciones del 2026-12-22
+
+- `GHOST_WindowIOS::scalePointToWindow` recibe `const CGPoint &`: solo lee el punto y UIKit le
+  pasa temporales. Era el error que detenía la compilación.
+- El deslizamiento de tres dedos ahora también cancela Knife; antes solo lo hacía el botón.
+- `Info.plist` usa `$(PRODUCT_BUNDLE_IDENTIFIER)`. Tenía un identificador fijo e ignoraba el que
+  se pasa a `xcodebuild`. Tras cambiar ese archivo hay que volver a ejecutar `cmake`.
+
+## Compilar
+
+Los pasos están en `.github/workflows/build-ipad-pencil.yml`. En local, `-parallelizeTargets -jobs 7`
+(M4, 16 GB) terminó la compilación completa en unos 16 minutos; `git lfs install --local` también
+hace falta dentro de `lib/macos_arm64` antes de `git lfs pull`.
+
+## Comprobar
+
+```bash
+python3 tools/sharit/checks/check_pencil_gestures.py
+```
+
+Consulta la tabla real de gestos sin compilar Blender. No simula toques: eso lo hace el banco de
+pruebas (`tools/sharit/bench`), que necesita una compilación con `WITH_SHARIT_BENCH=ON` y no se ha
+ejecutado sobre esta versión.

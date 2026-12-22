@@ -334,7 +334,7 @@ class GHOST_WindowIOS : public GHOST_Window {
   {
     return uiview_;
   }
-  CGPoint scalePointToWindow(CGPoint &point);
+  CGPoint scalePointToWindow(const CGPoint &point);
 
   void beginFrame();
   void endFrame();

@@ -303,6 +303,12 @@ static Kind kind_of(const wmWindow *win, const wmOperator *op, const Vector<Line
   return Kind::Value;
 }
 
+bool is_knife(const wmWindow *win)
+{
+  const wmOperator *op = bar_is_there() ? modal_operator(win) : nullptr;
+  return op != nullptr && STREQ(op->type->idname, "MESH_OT_knife_tool");
+}
+
 Kind kind(const wmWindow *win)
 {
   if (!bar_is_there()) {
@@ -608,6 +614,11 @@ namespace blender {
 int ED_sharit_running_tool_kind(const wmWindow *win)
 {
   return int(ed::sharit::running_tool::kind(win));
+}
+
+bool ED_sharit_running_tool_is_knife(const wmWindow *win)
+{
+  return ed::sharit::running_tool::is_knife(win);
 }
 
 int ED_sharit_running_tool_two_fingers(const wmWindow *win)
