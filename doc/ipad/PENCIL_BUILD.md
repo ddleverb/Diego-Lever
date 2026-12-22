@@ -28,6 +28,8 @@ IPA sin firma para iPad físico (arm64, iPadOS 16 o posterior), a partir de -=S=
   dedo podía salir del modo Pencil pero no volver.
 - Los archivos nuevos muestran las flechas de mover sobre lo seleccionado, con cualquier
   herramienta. Rotar y escalar se activan en Viewport Gizmos.
+- Los toques caen donde se dibuja también con la pantalla del iPad en "Más espacio". La escala se
+  mide del drawable; antes se usaba la de la pantalla y todo quedaba un 16 % corrido.
 
 ## Compilar
 

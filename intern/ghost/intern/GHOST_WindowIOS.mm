@@ -1557,7 +1557,7 @@ extern "C" bool GHOST_iosPencilBarrelSqueeze(CGPoint point, bool has_point, int 
     ev_tablet.IOSTouch = event_info.touch_flags;
     /* Where haptic feedback plays (in view points). */
     if (event_info.location.x >= 0.0) {
-      const CGFloat scale = window->getView().contentScaleFactor;
+      const CGFloat scale = window->getWindowScaleFactor();
       GHOST_iosHapticSetPoint((void *)window->getView(),
                               event_info.location.x / scale,
                               event_info.location.y / scale);
@@ -2386,9 +2386,7 @@ static bool pencil_touch_is_contact(UITouch *touch)
   }
 
   CGPoint touch_point = [sender locationInView:window->getView()];
-  CGFloat scale = [window->getView() contentScaleFactor];
-  touch_point.x *= scale;
-  touch_point.y *= scale;
+  touch_point = window->scalePointToWindow(touch_point);
 
   [self sendTwoFingerTapAt:touch_point];
 }
@@ -2421,9 +2419,7 @@ static bool pencil_touch_is_contact(UITouch *touch)
   }
 
   CGPoint touch_point = [sender locationInView:window->getView()];
-  CGFloat scale = [window->getView() contentScaleFactor];
-  touch_point.x *= scale;
-  touch_point.y *= scale;
+  touch_point = window->scalePointToWindow(touch_point);
 
   [self sendThreeFingerTapAt:touch_point];
 }
@@ -2446,9 +2442,7 @@ static bool pencil_touch_is_contact(UITouch *touch)
   }
 
   CGPoint touch_point = [sender locationInView:window->getView()];
-  CGFloat scale = [window->getView() contentScaleFactor];
-  touch_point.x *= scale;
-  touch_point.y *= scale;
+  touch_point = window->scalePointToWindow(touch_point);
 
   if ([self inputAction:GHOST_kIOSGestureFourFingerTap pointer:GHOST_kIOSPointerFinger at:touch_point] !=
       GHOST_kIOSInputFourFingerTap)
@@ -5051,6 +5045,13 @@ CGSize GHOST_WindowIOS::getNativeWindowSize()
 
 float GHOST_WindowIOS::getWindowScaleFactor()
 {
+  /* Measured from what is drawn, not the screen's scale: with the iPad's "More Space" the scale
+   * says 2 while the drawable has 1.72 pixels per point, and every touch landed 16% off. */
+  if (metal_view_ != nil && metal_view_.drawableSize.width > 0.0 &&
+      metal_view_.bounds.size.width > 0.0)
+  {
+    return metal_view_.drawableSize.width / metal_view_.bounds.size.width;
+  }
   return [[UIScreen mainScreen] scale];
 }
 
@@ -5060,7 +5061,7 @@ extern "C" float GHOST_iosPixelsPerPoint(void *ghost_window)
 {
   GHOST_WindowIOS *window = static_cast<GHOST_WindowIOS *>(
       static_cast<GHOST_IWindow *>(ghost_window));
-  return window ? float([window->getView() contentScaleFactor]) : 1.0f;
+  return window ? window->getWindowScaleFactor() : 1.0f;
 }
 
 /* Indicate that we want this window to be the next active one. */
