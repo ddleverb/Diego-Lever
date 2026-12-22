@@ -21,6 +21,9 @@ IPA sin firma para iPad físico (arm64, iPadOS 16 o posterior), a partir de -=S=
 - El deslizamiento de tres dedos ahora también cancela Knife; antes solo lo hacía el botón.
 - `Info.plist` usa `$(PRODUCT_BUNDLE_IDENTIFIER)`. Tenía un identificador fijo e ignoraba el que
   se pasa a `xcodebuild`. Tras cambiar ese archivo hay que volver a ejecutar `cmake`.
+- `APPLE_IOS_CPU` pasa de `apple-m5` a `apple-m1`. Con M5, la app se cerraba al abrir en un iPad
+  M1 (`SIGILL` por la instrucción `SMAX`). Si ya existe una carpeta de compilación, hay que
+  pasar `-DAPPLE_IOS_CPU=apple-m1` a `cmake`, porque el valor anterior queda en su caché.
 
 ## Compilar
 

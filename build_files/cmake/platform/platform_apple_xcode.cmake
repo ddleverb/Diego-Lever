@@ -340,7 +340,7 @@ endif()
 
 # iOS device: built for one iPad's chip (its scheduling, its instructions), not a generic ARM64.
 if(APPLE_TARGET_DEVICE STREQUAL "ios")
-  set(APPLE_IOS_CPU "apple-m5" CACHE STRING "Apple chip the iOS build is tuned for (clang -mcpu)")
+  set(APPLE_IOS_CPU "apple-m1" CACHE STRING "Apple chip the iOS build is tuned for (clang -mcpu)")
   if(APPLE_IOS_CPU)
     string(APPEND CMAKE_C_FLAGS " -mcpu=${APPLE_IOS_CPU}")
     string(APPEND CMAKE_CXX_FLAGS " -mcpu=${APPLE_IOS_CPU}")
