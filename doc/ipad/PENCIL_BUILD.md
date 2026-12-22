@@ -24,6 +24,10 @@ IPA sin firma para iPad físico (arm64, iPadOS 16 o posterior), a partir de -=S=
 - `APPLE_IOS_CPU` pasa de `apple-m5` a `apple-m1`. Con M5, la app se cerraba al abrir en un iPad
   M1 (`SIGILL` por la instrucción `SMAX`). Si ya existe una carpeta de compilación, hay que
   pasar `-DAPPLE_IOS_CPU=apple-m1` a `cmake`, porque el valor anterior queda en su caché.
+- El botón de modo (mano / lápiz) de la fila superior cambia con el dedo o con el Pencil. Antes un
+  dedo podía salir del modo Pencil pero no volver.
+- Los archivos nuevos muestran las flechas de mover sobre lo seleccionado, con cualquier
+  herramienta. Rotar y escalar se activan en Viewport Gizmos.
 
 ## Compilar
 

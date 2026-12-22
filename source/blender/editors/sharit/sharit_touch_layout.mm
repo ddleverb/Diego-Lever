@@ -2048,22 +2048,6 @@ void blender::ed::sharit::touch_layout_private::set_tool(const std::string &idna
 }
 @end
 
-/** -=S=- (interface, 12-09; decision 44, the user: "an icon of a finger ... that'll be the icon
- * for touch interface ... when you click it, replace it with the icon of a pencil ... you have to
- * use the pencil to press the icon to switch the mode, but you can switch back to touch with your
- * finger or the pencil") The top row's mode button: it remembers whether the touch that pressed
- * it was the Apple Pencil's (a control's action doesn't say). */
-@interface SHWorkModeButton : SKButton
-@property(nonatomic) BOOL pressedByPencil;
-@end
-@implementation SHWorkModeButton
-- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
-{
-  _pressedByPencil = touches.anyObject.type == UITouchTypePencil;
-  [super touchesBegan:touches withEvent:event];
-}
-@end
-
 /** `preferences.inputs.work_with` is FINGERS (editors' setting, read by its identifier: the
  * stored numbers change). Anything else is Pencil mode. No setting: fingers. */
 static bool work_with_fingers()
@@ -2311,7 +2295,7 @@ static std::string drag_modals_running()
    * row's end; the chosen one's name stands in the tab row's place. */
   std::vector<std::string> _sidebar_addon_categories;
   /** -=S=- (interface, 12-09; decision 44) The top row's mode button, and the mode it shows. */
-  SHWorkModeButton *_workModeButton;
+  SKButton *_workModeButton;
   bool _workModeFingers;
   UIButton *_sidebar_more;
   UILabel *_sidebar_title;
@@ -4422,37 +4406,15 @@ static NSString *const k_symbol_pencil_mode = @"applepencil";
   _workModeButton.symbol = fingers ? k_symbol_touch_mode : k_symbol_pencil_mode;
   _workModeButton.accessibilityValue = fingers ? @"Fingers" : @"Apple Pencil";
   _workModeButton.accessibilityHint =
-      fingers ? @"Tap with Apple Pencil to switch to Pencil mode, or use Preferences, Input, Touch." :
-                @"Switches to Touch mode.";
+      fingers ? @"Switches to Pencil mode." : @"Switches to Touch mode.";
   _workModeButton.tooltip = fingers ? @"Touch mode" : @"Pencil mode";
 }
 
-/** A press on the mode button: in Touch mode the Pencil's switches to Pencil mode and a finger's
- * says how (a short tip, gone by itself); in Pencil mode any goes back to Touch mode. At once,
- * with the row's haptic. */
+/** A press on the mode button switches between Touch and Pencil mode, by finger or Pencil alike:
+ * a finger that left Pencil mode by accident must be able to go back. */
 - (void)sk_workModePressed
 {
-  SHWorkModeButton *b = _workModeButton;
-  const bool by_pencil = b.pressedByPencil;
-  b.pressedByPencil = NO; /* (A press without touches, VoiceOver's, is not the Pencil's.) */
-  /* (VoiceOver and Switch Control can't press with a Pencil: their activation says how, in the
-   * hint, and the Preferences row does it.) */
-  if (_workModeFingers && !by_pencil) {
-    SKTooltipContent *tip = [SKTooltipContent
-        contentWithTitle:@"Tap with Apple Pencil to switch to Pencil mode"
-             description:nil];
-    [SKTooltip showContent:tip forView:b];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(2.5 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-                     [SKTooltip hideAnimated:YES];
-                   });
-    if (UIAccessibilityIsVoiceOverRunning()) {
-      UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification,
-                                      @"Tap with Apple Pencil to switch to Pencil mode, or use "
-                                      @"Preferences, Input, Touch.");
-    }
-    return;
-  }
+  SKButton *b = _workModeButton;
   const bool fingers = !_workModeFingers;
   [self sk_showWorkMode:fingers];
   [SKHaptics play:SKHapticEventSelection
@@ -4877,8 +4839,8 @@ static NSString *const k_hold_hint = @"Touch and hold for options.";
 
   /* -=S=- (interface, 12-09; decision 44) The mode button, beside the controller's icon: the
    * pointing hand in Touch mode, the Apple Pencil in Pencil mode (one look, the glyph says the
-   * mode). A Pencil's press goes to Pencil mode; a finger's there shows how; either goes back. */
-  _workModeButton = [SHWorkModeButton buttonWithTitle:nil icon:nil style:SKButtonStyleBareIcon];
+   * mode). A finger's or the Pencil's press switches. */
+  _workModeButton = [SKButton buttonWithTitle:nil icon:nil style:SKButtonStyleBareIcon];
   _workModeButton.accessibilityLabel = @"Work With";
   _workModeButton.accessibilityIdentifier = @"main.bar.work_with";
   [_workModeButton.widthAnchor constraintEqualToConstant:38.0].active = YES;

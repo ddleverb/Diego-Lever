@@ -3481,6 +3481,8 @@ static void native_ui_tick(bContext *C, wmWindowManager *wm)
           if (sl.spacetype == SPACE_VIEW3D) {
             View3D &v3d = reinterpret_cast<View3D &>(sl);
             v3d.gizmo_flag |= V3D_GIZMO_HIDE_NAVIGATE;
+            /* Move arrows on any selection, whatever the tool: there is no G key to move with. */
+            v3d.gizmo_show_object |= V3D_GIZMO_SHOW_OBJECT_TRANSLATE;
             v3d.overlay.flag |= V3D_OVERLAY_HIDE_TEXT | V3D_OVERLAY_HIDE_CURSOR |
                                 V3D_OVERLAY_HIDE_OBJECT_ORIGINS;
             views++;

@@ -10,8 +10,7 @@ to touch with your finger or the pencil").
 - Beside the controller's icon in the top row's right group; the system's pointing hand (down)
   in Touch mode, the Apple Pencil in Pencil mode. It shows `preferences.inputs.work_with`
   (editors' setting): FINGERS is Touch mode, anything else Pencil mode.
-- In Touch mode the Pencil's press goes to Pencil mode; a finger's shows a short tip and changes
-  nothing. In Pencil mode either goes back.
+- A finger's or the Pencil's press switches to the other mode, both ways.
 - Preferences > Input > Touch: "Work With", Fingers or Apple Pencil, the same setting.
 
 Each test leaves the setting as Blender ships it (its RNA default)."""
@@ -63,19 +62,17 @@ def test_the_button_is_in_the_top_rows_right_group_and_follows_the_setting(b):
         b.py(PUT_BACK)
 
 
-def test_the_pencil_switches_a_finger_does_not_and_either_goes_back(b):
+def test_a_finger_and_the_pencil_both_switch(b):
     b.reset()
     try:
         _set(b, "FINGERS")
         _shows(b, True, "Touch mode")
-        # A finger in Touch mode: no change, a tip says how.
-        b.tap(_button(b), settle=0.4)
-        tip = b.find(contains="Tap with Apple Pencil", shown=False)
-        assert tip, "a finger's press showed no tip"
-        time.sleep(0.6)
-        assert b.py(GET) == "FINGERS", "a finger's press changed the mode"
-        b.wait_until(lambda: not b.find(contains="Tap with Apple Pencil"), timeout=5.0,
-                     what="the tip goes by itself")
+        # A finger switches too, and goes back.
+        b.tap(_button(b), settle=0.3)
+        _shows(b, False, "a finger's press in Touch mode")
+        b.wait_until(lambda: b.py(GET) == "PENCIL", what="a finger's press sets PENCIL")
+        b.tap(_button(b), settle=0.3)
+        _shows(b, True, "a finger's press in Pencil mode")
         # The Pencil: Pencil mode, at once.
         t = time.time()
         b.pencil_tap(_button(b), settle=0.0)
